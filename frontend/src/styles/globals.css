@@ -1,0 +1,152 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================
+   RecruitaX Global Styles
+   Premium Dark Blue Minimalist Design System
+   ============================================ */
+
+:root {
+  --void:        #030B18;
+  --deep:        #070F1E;
+  --surface:     #0D1626;
+  --elevated:    #111E30;
+  --border:         rgba(255, 255, 255, 0.06);
+  --border-hover:   rgba(0, 212, 255, 0.20);
+  --border-accent:  rgba(0, 212, 255, 0.40);
+  --border-input-focus: rgba(0, 212, 255, 0.50);
+  --primary:     #1B4FD8;
+  --interactive: #2563EB;
+  --cyan:        #00D4FF;
+  --violet:      #818CF8;
+  --success:     #10B981;
+  --warning:     #F59E0B;
+  --danger:      #EF4444;
+  --info:        #00D4FF;
+  --text-primary:   #E8F0FF;
+  --text-secondary: #8BA3C7;
+  --text-muted:     #3D5A80;
+  --text-on-primary: #FFFFFF;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--void);
+  color: var(--text-primary);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+  background: var(--void);
+  isolation: isolate;
+}
+
+/* Keep extension-injected job widgets from rendering as body siblings. */
+body > *:not(#root):not(script):not(style):not(link):not(meta):not(vite-error-overlay) {
+  display: none !important;
+}
+
+[data-recruitax-candidate-shell] [id*="career" i],
+[data-recruitax-candidate-shell] [class*="career" i],
+[data-recruitax-candidate-shell] [id*="copilot" i],
+[data-recruitax-candidate-shell] [class*="copilot" i],
+[data-recruitax-candidate-shell] [id*="jobtracker" i],
+[data-recruitax-candidate-shell] [class*="jobtracker" i],
+[data-recruitax-candidate-shell] [id*="coverletter" i],
+[data-recruitax-candidate-shell] [class*="coverletter" i] {
+  display: none !important;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Sora', sans-serif;
+  color: var(--text-primary);
+}
+
+.font-mono, .score-text, .metric-text {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: 'DM Sans', sans-serif;
+  cursor: pointer;
+}
+
+input, textarea, select {
+  font-family: 'DM Sans', sans-serif;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track  { background: var(--deep); }
+::-webkit-scrollbar-thumb  { background: rgba(255,255,255,0.10); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(0,212,255,0.30); }
+
+/* Selection */
+::selection {
+  background: rgba(0,212,255,0.20);
+  color: var(--text-primary);
+}
+
+/* ---- Keyframe animations ---- */
+@keyframes skeleton-shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes pulse-scale {
+  0%, 100% { transform: scale(1);   opacity: 1;   }
+  50%       { transform: scale(1.4); opacity: 0.7; }
+}
+
+@keyframes float-orb {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-20px); }
+}
+
+@keyframes border-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes count-up-fade {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes shimmer-border {
+  0%, 100% { opacity: 0.4; }
+  50%       { opacity: 1;   }
+}
+
+/* Gradient text utility */
+.gradient-text {
+  background: linear-gradient(135deg, #1B4FD8, #00D4FF);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
