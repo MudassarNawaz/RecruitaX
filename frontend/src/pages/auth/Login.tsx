@@ -97,11 +97,7 @@ export default function Login() {
       : {};
 
   return (
-    <div style={{
-      minHeight: '100vh', background: '#030B18',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      padding: 24, position: 'relative', overflow: 'hidden',
-    }}>
+    <div className="min-h-screen bg-[#030B18] flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
       {/* Ambient glow orbs */}
       <div style={{ position:'absolute', width:500, height:500, background:'radial-gradient(circle, rgba(27,79,216,0.12) 0%, transparent 70%)', top:'-10%', left:'-5%', pointerEvents:'none' }}/>
       <div style={{ position:'absolute', width:350, height:350, background:'radial-gradient(circle, rgba(0,212,255,0.07) 0%, transparent 70%)', bottom:'5%', right:'5%', pointerEvents:'none' }}/>
@@ -122,7 +118,7 @@ export default function Login() {
         </motion.div>
 
         {/* Card */}
-        <motion.div variants={fadeInUp} className="card" style={{ padding:36 }}>
+        <motion.div variants={fadeInUp} className="card p-6 sm:p-9">
           <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:24 }}>
             <div>
               <h1 style={{ fontFamily:'"Sora",sans-serif', fontSize:22, fontWeight:700, color:'#E8F0FF', marginBottom:4 }}>
@@ -156,7 +152,7 @@ export default function Login() {
             {/* Role Selector */}
             <div>
               <label style={labelStyle}>SIGNING IN AS</label>
-              <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:8 }}>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
                 {(['candidate','hr_manager','admin'] as const).map(r => (
                   <label key={r} style={{
                     display:'flex', flexDirection:'column', alignItems:'center', gap:4,

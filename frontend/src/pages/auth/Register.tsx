@@ -123,11 +123,7 @@ export default function Register() {
       : {};
 
   return (
-    <div style={{
-      minHeight:'100vh', background:'#030B18',
-      display:'flex', alignItems:'center', justifyContent:'center',
-      padding:'32px 24px', position:'relative', overflow:'hidden',
-    }}>
+    <div className="min-h-screen bg-[#030B18] flex items-center justify-center py-8 px-4 sm:p-8 relative overflow-hidden">
       {/* Ambient orbs */}
       <div style={{ position:'absolute', width:450, height:450, background:'radial-gradient(circle, rgba(27,79,216,0.10) 0%, transparent 70%)', top:'0%', right:'0%', pointerEvents:'none' }}/>
       <div style={{ position:'absolute', width:300, height:300, background:'radial-gradient(circle, rgba(129,140,248,0.07) 0%, transparent 70%)', bottom:'10%', left:'5%', pointerEvents:'none' }}/>
@@ -151,7 +147,7 @@ export default function Register() {
           </p>
         </motion.div>
 
-        <motion.div variants={fadeInUp} className="card" style={{ padding:32 }}>
+        <motion.div variants={fadeInUp} className="card p-5 sm:p-8">
 
           {/* Global error */}
           <AnimatePresence>
@@ -169,7 +165,7 @@ export default function Register() {
             {/* Role picker */}
             <div>
               <label style={labelStyle}>REGISTER AS</label>
-              <div style={{ display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:10 }}>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
                 {([['candidate','👤','Job Seeker'],['hr_manager','💼','HR Manager'],['admin','🛡️','System Admin']] as const).map(([r, icon, label]) => (
                   <label key={r} style={{
                     display:'flex', alignItems:'center', gap:12, padding:'12px 16px', borderRadius:10, cursor:'pointer',
@@ -190,7 +186,7 @@ export default function Register() {
             </div>
 
             {/* Name row */}
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               {(['firstName','lastName'] as const).map((f, i) => (
                 <div key={f}>
                   <label htmlFor={f} style={labelStyle}>{i===0?'FIRST NAME':'LAST NAME'}</label>
@@ -224,7 +220,7 @@ export default function Register() {
             </div>
 
             {/* Passwords */}
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               {/* Password */}
               <div>
                 <label htmlFor="reg-password" style={labelStyle}>PASSWORD</label>

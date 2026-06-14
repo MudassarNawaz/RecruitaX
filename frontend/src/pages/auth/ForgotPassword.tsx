@@ -144,11 +144,7 @@ export default function ForgotPassword() {
   const iconStyle = { position: 'absolute' as const, left: 13, top: '50%', transform: 'translateY(-50%)', color: '#3D5A80', pointerEvents: 'none' as const };
 
   return (
-    <div style={{
-      minHeight: '100vh', background: '#030B18',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      padding: 24, position: 'relative', overflow: 'hidden',
-    }}>
+    <div className="min-h-screen bg-[#030B18] flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
       {/* Ambient glow */}
       <div style={{ position: 'absolute', width: 400, height: 400, background: 'radial-gradient(circle, rgba(27,79,216,0.10) 0%, transparent 70%)', top: '-5%', left: '-5%', pointerEvents: 'none' }} />
       <div style={{ position: 'absolute', width: 300, height: 300, background: 'radial-gradient(circle, rgba(0,212,255,0.06) 0%, transparent 70%)', bottom: '10%', right: '10%', pointerEvents: 'none' }} />
@@ -185,7 +181,7 @@ export default function ForgotPassword() {
           ))}
         </motion.div>
 
-        <motion.div variants={fadeInUp} className="card" style={{ padding: 36 }}>
+        <motion.div variants={fadeInUp} className="card p-6 sm:p-9">
           <AnimatePresence mode="wait">
 
             {/* ── STEP 1: Email ── */}
@@ -243,7 +239,7 @@ export default function ForgotPassword() {
 
                 <form onSubmit={otpForm.handleSubmit(onOTPSubmit)} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                   {/* OTP Input Grid */}
-                  <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }} onPaste={handleOtpPaste}>
+                  <div className="flex gap-2 sm:gap-3 justify-center" onPaste={handleOtpPaste}>
                     {otpValues.map((v, i) => (
                       <input
                         key={i} id={`otp-${i}`}
@@ -253,7 +249,7 @@ export default function ForgotPassword() {
                         onKeyDown={e => handleOtpKeyDown(i, e)}
                         autoFocus={i === 0}
                         style={{
-                          width: 48, height: 56, textAlign: 'center',
+                          width: '100%', maxWidth: 48, height: 56, textAlign: 'center',
                           fontSize: 24, fontWeight: 700, fontFamily: '"JetBrains Mono",monospace',
                           color: '#E8F0FF', background: '#070F1E',
                           border: `1px solid ${v ? 'rgba(0,212,255,0.40)' : 'rgba(255,255,255,0.08)'}`,
