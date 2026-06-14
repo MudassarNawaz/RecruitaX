@@ -62,6 +62,21 @@ export default function Login() {
     toast('Demo credentials filled!', { icon: '⚡' });
   };
 
+  const handleGoogleLogin = async () => {
+    setLoading(true);
+    setApiError('');
+    try {
+      const res = await authApi.loginWithGoogle();
+      login(res.data.user, res.data.token);
+      toast.success(`Welcome back, ${res.data.user.name.split(' ')[0]}!`);
+      navigate(getRoleDashboard(res.data.user.role));
+    } catch (err: any) {
+      setApiError(err.response?.data?.message || 'Google login failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const onSubmit = async (data: FormData) => {
     setLoading(true);
     setApiError('');
@@ -146,6 +161,22 @@ export default function Login() {
               <p style={{ fontSize:13, color:'#EF4444' }}>⚠ {apiError}</p>
             </motion.div>
           )}
+
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            disabled={loading}
+            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '12px', background: '#fff', color: '#111827', borderRadius: 10, fontWeight: 600, fontSize: 14, marginBottom: 20, cursor: 'pointer', border: 'none' }}
+          >
+            <img src="https://www.svgrepo.com/show/475656/google-color.svg" alt="Google" style={{ width: 18, height: 18 }} />
+            Continue with Google
+          </button>
+          
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
+            <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.06)' }} />
+            <span style={{ fontSize: 12, color: '#3D5A80' }}>OR SIGN IN WITH EMAIL</span>
+            <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.06)' }} />
+          </div>
 
           <form onSubmit={handleSubmit(onSubmit)} style={{ display:'flex', flexDirection:'column', gap:18 }} noValidate>
 

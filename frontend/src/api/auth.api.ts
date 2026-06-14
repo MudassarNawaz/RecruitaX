@@ -1,6 +1,8 @@
 // src/api/auth.api.ts
 import api from './axiosInstance';
 import type { User } from '../types';
+import { signInWithPopup } from 'firebase/auth';
+import { auth, googleProvider } from '../config/firebase';
 
 export interface LoginPayload { email: string; password: string; role: string; }
 export interface RegisterPayload {
@@ -145,4 +147,38 @@ export const authApi = {
   },
 
   logout: () => api.post('/api/auth/logout'),
+
+  loginWithGoogle: async () => {
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const googleUser = result.user;
+
+      const users = getDb();
+      let user = users.find((u: any) => u.email === googleUser.email);
+
+      // If user does not exist in mock DB, create a new "candidate" profile
+      if (!user) {
+        user = {
+          user_id: googleUser.uid,
+          name: googleUser.displayName || 'Google User',
+          email: googleUser.email || '',
+          password: 'google-oauth-placeholder',
+          role: 'candidate', // default role
+          is_active: true,
+          created_at: new Date().toISOString()
+        };
+        users.push(user);
+        saveDb(users);
+      }
+
+      return {
+        data: {
+          user: mapUser(user),
+          token: `mock-jwt-token-${user.user_id}`
+        }
+      };
+    } catch (error: any) {
+      return Promise.reject({ response: { status: 400, data: { message: error.message || 'Google login failed.' } } });
+    }
+  },
 };
