@@ -1,5 +1,5 @@
 // src/components/layout/CandidateLayout.tsx
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Briefcase, FileText,
@@ -75,24 +75,33 @@ const removeForeignJobWidgets = () => {
 
 export default function CandidateLayout() {
   const { pathname } = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const title = pageTitleMap[pathname]
     || (pathname.includes('/jobs/') ? 'Job Details' : 'RecruitaX');
 
   useEffect(() => {
     removeForeignJobWidgets();
-
     const observer = new MutationObserver(removeForeignJobWidgets);
     observer.observe(document.body, { childList: true, subtree: true });
-
     return () => observer.disconnect();
   }, [pathname]);
 
+  // Close sidebar on route change
+  useEffect(() => { setSidebarOpen(false); }, [pathname]);
+
   return (
     <div data-recruitax-candidate-shell style={{ display: 'flex', minHeight: '100vh', background: '#030B18' }}>
-      <Sidebar navItems={candidateNav} />
-      <main style={{ flex: 1, marginLeft: 240, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-        <Topbar title={title} />
-        <div style={{ flex: 1, padding: 32 }}>
+      <Sidebar
+        navItems={candidateNav}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+      <main
+        className="main-with-sidebar"
+        style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}
+      >
+        <Topbar title={title} onMenuClick={() => setSidebarOpen(true)} />
+        <div style={{ flex: 1, padding: 'clamp(16px, 3vw, 32px)' }}>
           <Outlet />
         </div>
       </main>

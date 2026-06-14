@@ -1,4 +1,5 @@
 // src/components/layout/AdminLayout.tsx
+import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Building2,
@@ -20,7 +21,7 @@ const adminNav: NavItem[] = [
 const pageTitleMap: Record<string, string> = {
   '/admin/dashboard':   'Admin Dashboard',
   '/admin/users':       'Manage Users',
-  '/admin/companies':   'Company Registrations',
+  '/admin/companies':   'Companies',
   '/admin/questions':   'Question Bank',
   '/admin/ai-settings': 'AI Settings',
   '/admin/monitor':     'System Monitor',
@@ -28,14 +29,22 @@ const pageTitleMap: Record<string, string> = {
 
 export default function AdminLayout() {
   const { pathname } = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const title = pageTitleMap[pathname] || 'Admin Panel';
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: '#030B18' }}>
-      <Sidebar navItems={adminNav} />
-      <main style={{ flex: 1, marginLeft: 240, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-        <Topbar title={title} />
-        <div style={{ flex: 1, padding: 32 }}>
+      <Sidebar
+        navItems={adminNav}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+      <main
+        className="main-with-sidebar"
+        style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}
+      >
+        <Topbar title={title} onMenuClick={() => setSidebarOpen(true)} />
+        <div style={{ flex: 1, padding: 'clamp(16px, 3vw, 32px)' }}>
           <Outlet />
         </div>
       </main>

@@ -1,5 +1,5 @@
 // src/components/layout/Topbar.tsx
-import { Search, Bell } from 'lucide-react';
+import { Search, Bell, Menu } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAuthStore } from '../../store/authStore';
 import { useNotificationStore } from '../../store/notificationStore';
@@ -7,9 +7,10 @@ import { useState } from 'react';
 
 interface TopbarProps {
   title: string;
+  onMenuClick: () => void;
 }
 
-export const Topbar = ({ title }: TopbarProps) => {
+export const Topbar = ({ title, onMenuClick }: TopbarProps) => {
   const { user } = useAuthStore();
   const { unreadCount } = useNotificationStore();
   const [search, setSearch] = useState('');
@@ -24,14 +25,26 @@ export const Topbar = ({ title }: TopbarProps) => {
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.3 }}
       className="topbar"
+      style={{ padding: '0 16px' }}
     >
-      {/* Left: Page title */}
-      <h1 className="topbar-title">{title}</h1>
+      {/* Left: Hamburger (mobile) + Page title */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        {/* Hamburger — hidden on desktop via CSS */}
+        <button
+          className="hamburger-btn btn-icon"
+          onClick={onMenuClick}
+          title="Open Menu"
+          style={{ display: 'none', flexShrink: 0 }}
+        >
+          <Menu size={20} />
+        </button>
+        <h1 className="topbar-title" style={{ fontSize: 'clamp(15px, 3vw, 20px)' }}>{title}</h1>
+      </div>
 
       {/* Right: Search + Bell + Avatar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        {/* Search */}
-        <div style={{ position: 'relative' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        {/* Search — hidden on mobile via CSS */}
+        <div style={{ position: 'relative' }} className="topbar-search">
           <Search
             size={15}
             style={{
@@ -45,7 +58,7 @@ export const Topbar = ({ title }: TopbarProps) => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="input-dark"
-            style={{ width: 220, paddingLeft: 36, height: 36, fontSize: 13 }}
+            style={{ width: 200, paddingLeft: 36, height: 36, fontSize: 13 }}
           />
         </div>
 
@@ -76,10 +89,10 @@ export const Topbar = ({ title }: TopbarProps) => {
 
         {/* Avatar */}
         <div style={{
-          width: 36, height: 36, borderRadius: '50%',
+          width: 34, height: 34, borderRadius: '50%',
           background: 'linear-gradient(135deg, #1B4FD8, #00D4FF)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontFamily: '"Sora", sans-serif', fontSize: 13, fontWeight: 700,
+          fontFamily: '"Sora", sans-serif', fontSize: 12, fontWeight: 700,
           color: '#fff', cursor: 'pointer', flexShrink: 0,
         }}>
           {initials}

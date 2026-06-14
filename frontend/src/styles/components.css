@@ -433,3 +433,49 @@
   border-radius: 12px;
   padding: 16px 20px;
 }
+
+/* ============================================
+   RESPONSIVE OVERRIDES — Mobile First
+   ============================================ */
+@media (max-width: 767px) {
+  /* Topbar padding on mobile */
+  .topbar { padding: 0 12px !important; }
+
+  /* Tables scroll horizontally on mobile */
+  .table-responsive-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* KPI cards stack on mobile */
+  .kpi-value { font-size: 28px !important; }
+
+  /* Modal full width on small screens */
+  .modal-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 12px !important;
+    padding: 20px !important;
+  }
+
+  /* Card smaller padding on mobile */
+  .card, .card-glowing {
+    padding: 16px !important;
+    border-radius: 12px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .badge { font-size: 10px !important; padding: 3px 8px !important; }
+  .btn-primary, .btn-ghost, .btn-danger, .btn-success {
+    height: 40px !important;
+    padding: 0 16px !important;
+    font-size: 13px !important;
+  }
+  .btn-primary-lg {
+    height: 44px !important;
+    padding: 0 20px !important;
+    font-size: 14px !important;
+  }
+}
+

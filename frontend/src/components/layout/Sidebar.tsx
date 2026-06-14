@@ -1,7 +1,7 @@
 // src/components/layout/Sidebar.tsx
 import { NavLink, Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { LogOut, type LucideIcon } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { LogOut, X, type LucideIcon } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 
 export interface NavItem {
@@ -12,9 +12,11 @@ export interface NavItem {
 
 interface SidebarProps {
   navItems: NavItem[];
+  isOpen: boolean;
+  onClose: () => void;
 }
 
-export const Sidebar = ({ navItems }: SidebarProps) => {
+export const Sidebar = ({ navItems, isOpen, onClose }: SidebarProps) => {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
 
@@ -27,22 +29,15 @@ export const Sidebar = ({ navItems }: SidebarProps) => {
     ? user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
     : 'U';
 
-  return (
-    <motion.aside
-      initial={{ x: -240 }}
-      animate={{ x: 0 }}
-      transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-      style={{
-        width: 240, minHeight: '100vh',
-        background: '#070F1E',
-        borderRight: '1px solid rgba(255,255,255,0.04)',
-        display: 'flex', flexDirection: 'column',
-        position: 'fixed', left: 0, top: 0, bottom: 0,
-        zIndex: 50,
-      }}
-    >
+  const sidebarContent = (
+    <div style={{
+      width: 240, height: '100%',
+      background: '#070F1E',
+      borderRight: '1px solid rgba(255,255,255,0.04)',
+      display: 'flex', flexDirection: 'column',
+    }}>
       {/* Logo */}
-      <Link to="/" style={{ textDecoration: 'none', display: 'block' }}>
+      <Link to="/" style={{ textDecoration: 'none', display: 'block' }} onClick={onClose}>
         <div style={{
           height: 72, padding: '0 24px',
           display: 'flex', alignItems: 'center', gap: 10,
@@ -60,6 +55,17 @@ export const Sidebar = ({ navItems }: SidebarProps) => {
           }}>
             Recruita<span style={{ color: '#00D4FF' }}>X</span>
           </span>
+          {/* Mobile close button */}
+          <button
+            className="md-hidden"
+            onClick={onClose}
+            style={{
+              marginLeft: 'auto', background: 'none', border: 'none',
+              color: '#3D5A80', cursor: 'pointer', padding: 4, display: 'flex',
+            }}
+          >
+            <X size={18} />
+          </button>
         </div>
       </Link>
 
@@ -73,6 +79,7 @@ export const Sidebar = ({ navItems }: SidebarProps) => {
           <NavLink
             key={item.path}
             to={item.path}
+            onClick={onClose}
             className={({ isActive }) =>
               `sidebar-nav-item${isActive ? ' active' : ''}`
             }
@@ -117,6 +124,83 @@ export const Sidebar = ({ navItems }: SidebarProps) => {
           <LogOut size={15} />
         </button>
       </div>
-    </motion.aside>
+    </div>
+  );
+
+  return (
+    <>
+      {/* ── Desktop sidebar (always visible ≥768px) ── */}
+      <motion.aside
+        initial={{ x: -240 }}
+        animate={{ x: 0 }}
+        transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+        style={{
+          position: 'fixed', left: 0, top: 0, bottom: 0,
+          zIndex: 50, width: 240,
+          display: 'none',   // overridden by CSS media query below
+        }}
+        className="sidebar-desktop"
+      >
+        {sidebarContent}
+      </motion.aside>
+
+      {/* ── Mobile drawer (slide-in) ── */}
+      <AnimatePresence>
+        {isOpen && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              key="backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={onClose}
+              style={{
+                position: 'fixed', inset: 0, zIndex: 998,
+                background: 'rgba(2,8,16,0.75)',
+                backdropFilter: 'blur(4px)',
+              }}
+              className="sidebar-mobile-backdrop"
+            />
+            {/* Drawer */}
+            <motion.aside
+              key="drawer"
+              initial={{ x: -260 }}
+              animate={{ x: 0 }}
+              exit={{ x: -260 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+              style={{
+                position: 'fixed', left: 0, top: 0, bottom: 0,
+                zIndex: 999, width: 240,
+              }}
+              className="sidebar-mobile-drawer"
+            >
+              {sidebarContent}
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Responsive CSS injected here */}
+      <style>{`
+        /* Desktop: show fixed sidebar, hide mobile drawer trigger */
+        @media (min-width: 768px) {
+          .sidebar-desktop { display: block !important; }
+          .sidebar-mobile-backdrop,
+          .sidebar-mobile-drawer { display: none !important; }
+          .md-hidden { display: none !important; }
+          .hamburger-btn { display: none !important; }
+          .main-with-sidebar { margin-left: 240px !important; }
+        }
+        /* Mobile: hide desktop sidebar, show hamburger */
+        @media (max-width: 767px) {
+          .sidebar-desktop { display: none !important; }
+          .hamburger-btn { display: flex !important; }
+          .main-with-sidebar { margin-left: 0 !important; }
+          .topbar-search { display: none !important; }
+        }
+      `}</style>
+    </>
   );
 };

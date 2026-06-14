@@ -1,4 +1,5 @@
 // src/components/layout/HRLayout.tsx
+import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Briefcase, Plus,
@@ -23,25 +24,33 @@ const pageTitleMap: Record<string, string> = {
   '/hr/jobs':        'Manage Jobs',
   '/hr/jobs/create': 'Create New Job',
   '/hr/candidates':  'All Candidates',
-  '/hr/shortlisted': 'Shortlisted Candidates',
-  '/hr/analytics':   'HR Analytics',
+  '/hr/shortlisted': 'Shortlisted',
+  '/hr/analytics':   'Analytics',
   '/hr/reports':     'Export Reports',
 };
 
 export default function HRLayout() {
   const { pathname } = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const title = pageTitleMap[pathname]
-    || (pathname.includes('/leaderboard') ? 'Candidate Leaderboard'
+    || (pathname.includes('/leaderboard') ? 'Leaderboard'
       : pathname.includes('/candidates/') ? 'Candidate Review'
       : pathname.includes('/edit') ? 'Edit Job'
       : 'RecruitaX HR');
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: '#030B18' }}>
-      <Sidebar navItems={hrNav} />
-      <main style={{ flex: 1, marginLeft: 240, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-        <Topbar title={title} />
-        <div style={{ flex: 1, padding: 32 }}>
+      <Sidebar
+        navItems={hrNav}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+      <main
+        className="main-with-sidebar"
+        style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}
+      >
+        <Topbar title={title} onMenuClick={() => setSidebarOpen(true)} />
+        <div style={{ flex: 1, padding: 'clamp(16px, 3vw, 32px)' }}>
           <Outlet />
         </div>
       </main>
