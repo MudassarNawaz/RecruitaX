@@ -14,9 +14,9 @@ app.use(express.json());
 // ── PostgreSQL Connection ─────────────────────────────────────────────────────
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: false
-  }
+  ssl: process.env.DATABASE_URL && process.env.DATABASE_URL.includes('localhost') 
+    ? false 
+    : { rejectUnauthorized: false }
 });
 
 // Auto-create the otp_records table if it doesn't exist

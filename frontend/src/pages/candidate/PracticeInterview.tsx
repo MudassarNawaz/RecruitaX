@@ -128,7 +128,7 @@ export default function PracticeInterview() {
   return (
     <div style={{ minHeight:'100vh',background:'#030B18',display:'flex',flexDirection:'column' }}>
       {/* Header */}
-      <div style={{ height:56,background:'rgba(3,11,24,0.95)',borderBottom:'1px solid rgba(255,255,255,0.04)',display:'flex',alignItems:'center',justifyContent:'space-between',padding:'0 24px',flexShrink:0 }}>
+      <div className="min-h-[56px] bg-[#030B18]/95 border-b border-white/5 flex flex-wrap items-center justify-between px-4 sm:px-6 py-2 gap-3 shrink-0">
         <div style={{ display:'flex',alignItems:'center',gap:10 }}>
           <img src="/logo.png" alt="RecruitaX" style={{ width:28,height:28,borderRadius:6 }}/>
           <span style={{ fontFamily:'"Sora",sans-serif',fontSize:16,fontWeight:700,color:'#E8F0FF' }}>Practice Mode</span>
@@ -144,8 +144,8 @@ export default function PracticeInterview() {
       </div>
 
       {/* Content */}
-      <div style={{ flex:1,display:'grid',gridTemplateColumns:'1fr 300px',overflow:'hidden' }}>
-        <div style={{ display:'flex',flexDirection:'column',padding:24,gap:16 }}>
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_300px] overflow-y-auto lg:overflow-hidden">
+        <div className="flex flex-col p-4 sm:p-6 gap-4 lg:overflow-y-auto">
           {/* Camera */}
           <div style={{ position:'relative',flex:1,background:'#070F1E',borderRadius:16,border:'1px solid rgba(129,140,248,0.15)',overflow:'hidden',maxHeight:340 }}>
             <video ref={videoRef} autoPlay playsInline style={{ width:'100%',height:'100%',objectFit:'cover' }}/>
@@ -184,7 +184,7 @@ export default function PracticeInterview() {
         </div>
 
         {/* Right */}
-        <div style={{ background:'#070F1E',borderLeft:'1px solid rgba(255,255,255,0.04)',padding:20,display:'flex',flexDirection:'column',gap:16 }}>
+        <div className="bg-[#070F1E] lg:border-l border-white/5 flex flex-col p-4 sm:p-5 gap-4 lg:overflow-y-auto">
           <div style={{ textAlign:'center',padding:'16px 0' }}>
             <CountdownTimer total={60} remaining={timeLeft} size={130} color={timerColor}/>
             <p style={{ fontFamily:'"JetBrains Mono",monospace',fontSize:26,fontWeight:600,color:timerColor,marginTop:8 }}>{formatDuration(timeLeft)}</p>

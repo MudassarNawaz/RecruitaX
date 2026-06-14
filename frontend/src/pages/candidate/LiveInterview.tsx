@@ -237,7 +237,7 @@ export default function LiveInterview() {
   return (
     <div style={{ minHeight:'100vh',background:'#030B18',display:'flex',flexDirection:'column' }}>
       {/* Top Bar */}
-      <div style={{ height:60,background:'rgba(3,11,24,0.95)',borderBottom:'1px solid rgba(255,255,255,0.04)',display:'flex',alignItems:'center',justifyContent:'space-between',padding:'0 24px',flexShrink:0 }}>
+      <div className="min-h-[60px] bg-[#030B18]/95 border-b border-white/5 flex flex-wrap items-center justify-between px-4 sm:px-6 py-2 gap-3 shrink-0">
         <div style={{ display:'flex',alignItems:'center',gap:12 }}>
           <img src="/logo.png" alt="RecruitaX" style={{ width:30,height:30,borderRadius:6 }}/>
           <span style={{ fontFamily:'"Sora",sans-serif',fontSize:16,fontWeight:700,color:'#E8F0FF' }}>Recruita<span style={{ color:'#00D4FF' }}>X</span></span>
@@ -255,9 +255,9 @@ export default function LiveInterview() {
       </div>
 
       {/* Main Content */}
-      <div style={{ flex:1,display:'grid',gridTemplateColumns:'1fr 320px',overflow:'hidden' }}>
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_320px] overflow-y-auto lg:overflow-hidden">
         {/* Camera + Question */}
-        <div style={{ display:'flex',flexDirection:'column',padding:24,gap:16 }}>
+        <div className="flex flex-col p-4 sm:p-6 gap-4 lg:overflow-y-auto">
           {/* Camera Feed */}
           <div style={{ position:'relative',flex:1,background:'#070F1E',borderRadius:16,border:'1px solid rgba(255,255,255,0.06)',overflow:'hidden',maxHeight:360 }}>
             <video ref={videoRef} autoPlay playsInline style={{ width:'100%',height:'100%',objectFit:'cover' }}/>
@@ -304,7 +304,7 @@ export default function LiveInterview() {
         </div>
 
         {/* Right Panel */}
-        <div style={{ background:'#070F1E',borderLeft:'1px solid rgba(255,255,255,0.04)',display:'flex',flexDirection:'column',padding:20,gap:16 }}>
+        <div className="bg-[#070F1E] lg:border-l border-white/5 flex flex-col p-4 sm:p-5 gap-4 lg:overflow-y-auto">
           {/* Timer */}
           <div style={{ textAlign:'center',padding:'20px 0' }}>
             <CountdownTimer total={120} remaining={timeLeft} size={140} color={timerColor}/>
