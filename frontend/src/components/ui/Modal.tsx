@@ -40,7 +40,7 @@ export const Modal = ({ isOpen, onClose, title, children, width = 560 }: ModalPr
             {(title || true) && (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
                 {title && (
-                  <h2 style={{ fontFamily: '"Sora", sans-serif', fontSize: 18, fontWeight: 600, color: '#E8F0FF' }}>
+                  <h2 style={{ fontFamily: '"Sora", sans-serif', fontSize: 18, fontWeight: 600, color: 'var(--text-primary)' }}>
                     {title}
                   </h2>
                 )}

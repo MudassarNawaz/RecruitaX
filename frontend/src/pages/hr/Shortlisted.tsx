@@ -1,8 +1,8 @@
 // src/pages/hr/Shortlisted.tsx
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Star, Eye, Download, Mail } from 'lucide-react';
+import { Star, Eye, Download, Mail, AlertTriangle, Loader2, XCircle } from 'lucide-react';
 import { staggerContainer, fadeInUp } from '../../constants/animations';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -10,66 +10,195 @@ import { ScoreRing } from '../../components/ui/ScoreRing';
 import { Badge } from '../../components/ui/Badge';
 import { AIBadge } from '../../components/shared/AIBadge';
 import { hrApi } from '../../api/hr.api';
+import type { ShortlistedItem } from '../../api/hr.api';
+import { jobsApi } from '../../api/jobs.api';
+import type { HRJobRow } from '../../api/jobs.api';
+import { reportsApi, saveBlob, reportErrorMessage } from '../../api/reports.api';
 import { formatDate } from '../../utils/formatters';
+import toast from 'react-hot-toast';
 
-const MOCK = [
-  { id:'c1', name:'Asad Asghar', jobTitle:'Senior React Developer', score:92, nlp:95, emotion:88, voice:90, shortlistedAt: new Date(Date.now()-86400000).toISOString(), email:'ali@email.com' },
-  { id:'c2', name:'Mudassar Nawaz',  jobTitle:'Full Stack Engineer',    score:88, nlp:90, emotion:82, voice:88, shortlistedAt: new Date(Date.now()-2*86400000).toISOString(), email:'sara@email.com' },
-  { id:'c3', name:'Muhammad Awais',jobTitle:'DevOps Engineer',        score:81, nlp:80, emotion:79, voice:86, shortlistedAt: new Date(Date.now()-3*86400000).toISOString(), email:'omar@email.com' },
-];
+const selectStyle = {
+  height: 40,
+  padding: '0 12px',
+  background: 'var(--surface)',
+  border: '1px solid rgba(var(--neutral-rgb),0.08)',
+  borderRadius: 10,
+  color: 'var(--text-primary)',
+  fontSize: 13,
+  minWidth: 190,
+};
+
+const modalityColor: Record<string, string> = {
+  NLP: 'var(--cyan)',
+  Emotion: 'var(--violet)',
+  Voice: 'var(--interactive)',
+};
 
 export default function Shortlisted() {
   const navigate = useNavigate();
-  const [candidates, setCandidates] = useState<typeof MOCK>([]);
+  const [candidates, setCandidates] = useState<ShortlistedItem[]>([]);
+  const [jobs, setJobs] = useState<HRJobRow[]>([]);
+  const [jobId, setJobId] = useState('');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
-    hrApi.getShortlisted().then((r:any)=>setCandidates(r.data?.items || r.data)).catch(()=>setCandidates(MOCK)).finally(()=>setLoading(false));
+    jobsApi.hrList({ pageSize: 100 })
+      .then(({ data }) => setJobs(data.data))
+      .catch(() => setJobs([]));
   }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data } = await hrApi.getShortlisted({ job_id: jobId || undefined, size: 100 });
+      setCandidates(data.items);
+      setError(null);
+    } catch (err) {
+      // No mock fallback — an empty list and a visible error, so a failed request
+      // is never mistaken for "these are your shortlisted candidates".
+      const detail = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail;
+      setError(detail || 'Could not load the shortlist.');
+      setCandidates([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [jobId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const handleExport = async () => {
+    setBusy('export');
+    try {
+      const { data: blob } = await reportsApi.exportCSV({
+        type: 'shortlisted',
+        job_id: jobId || undefined,
+      });
+      if (blob.size === 0) {
+        toast.error('There is nothing to export yet.');
+        return;
+      }
+      await saveBlob(blob, `recruitax_shortlist_${new Date().toISOString().slice(0, 10)}.csv`);
+      toast.success('Shortlist exported.');
+    } catch (err) {
+      toast.error(await reportErrorMessage(err, 'Could not export the shortlist.'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleRemove = async (candidate: ShortlistedItem) => {
+    setBusy(candidate.candidate_id);
+    try {
+      const { data } = await hrApi.setShortlist(candidate.candidate_id, {
+        is_shortlisted: false,
+        job_id: candidate.job_id,
+      });
+      toast.success(data.message);
+      await load();
+    } catch (err) {
+      const detail = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail;
+      toast.error(detail || 'Could not update the shortlist.');
+    } finally {
+      setBusy(null);
+    }
+  };
 
   return (
     <motion.div variants={staggerContainer} initial="hidden" animate="show">
-      <motion.div variants={fadeInUp} style={{ display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:28 }}>
+      <motion.div variants={fadeInUp} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginBottom: 28 }}>
         <div>
-          <h2 style={{ fontFamily:'"Sora",sans-serif',fontSize:26,fontWeight:700,color:'#E8F0FF',marginBottom:4 }}>Shortlisted Candidates</h2>
-          <p style={{ color:'#8BA3C7',fontSize:14 }}>{candidates.length} candidates shortlisted for interviews</p>
+          <h2 style={{ fontFamily: '"Sora",sans-serif', fontSize: 26, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>Shortlisted Candidates</h2>
+          <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>
+            {loading ? 'Loading…' : `${candidates.length} candidate${candidates.length === 1 ? '' : 's'} shortlisted`}
+          </p>
         </div>
-        <button className="btn-ghost" style={{ height:40,fontSize:13 }}><Download size={15}/>Export List</button>
+        <div style={{ display: 'flex', gap: 12 }}>
+          <select value={jobId} onChange={e => setJobId(e.target.value)} style={selectStyle}>
+            <option value="">All jobs</option>
+            {jobs.map(job => <option key={job.id} value={job.id}>{job.title}</option>)}
+          </select>
+          <button onClick={handleExport} className="btn-ghost" style={{ height: 40, fontSize: 13 }} disabled={busy !== null || candidates.length === 0}>
+            {busy === 'export' ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}Export List
+          </button>
+        </div>
       </motion.div>
 
-      {loading ? <div style={{ display:'flex',flexDirection:'column',gap:12 }}>{[1,2,3].map(i=><LoadingSkeleton key={i} variant="card" height={100}/>)}</div>
-        : candidates.length===0 ? <EmptyState icon={Star} title="No shortlisted candidates" description="Shortlist candidates from the leaderboard to see them here."/>
-        : (
-          <motion.div variants={staggerContainer} style={{ display:'flex',flexDirection:'column',gap:12 }}>
-            {candidates.map(c => (
-              <motion.div key={c.id} variants={fadeInUp} className="card" style={{ display:'flex',alignItems:'center',gap:20,borderLeft:'3px solid #10B981' }}>
-                <ScoreRing score={c.score} size={70} strokeWidth={6}/>
-                <div style={{ flex:1 }}>
-                  <div style={{ display:'flex',alignItems:'center',gap:10,marginBottom:4 }}>
-                    <p style={{ fontFamily:'"Sora",sans-serif',fontSize:16,fontWeight:600,color:'#E8F0FF' }}>{c.name}</p>
-                    <Badge variant="success">Shortlisted</Badge>
-                    <AIBadge label="AI Scored"/>
-                  </div>
-                  <p style={{ fontSize:13,color:'#8BA3C7',marginBottom:8 }}>{c.jobTitle} · {c.email}</p>
-                  <div style={{ display:'flex',gap:20 }}>
-                    {[['NLP','#00D4FF',c.nlp],['Emotion','#818CF8',c.emotion],['Voice','#2563EB',c.voice]].map(([l,col,v])=>(
-                      <div key={l as string} style={{ display:'flex',alignItems:'center',gap:6 }}>
-                        <span style={{ fontSize:11,color:'#3D5A80' }}>{l as string}:</span>
-                        <span style={{ fontFamily:'"JetBrains Mono",monospace',fontSize:13,fontWeight:600,color:col as string }}>{v as number}</span>
-                      </div>
-                    ))}
-                    <span style={{ fontSize:11,color:'#3D5A80' }}>Shortlisted {formatDate(c.shortlistedAt)}</span>
-                  </div>
+      {loading ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {[1, 2, 3].map(i => <LoadingSkeleton key={i} variant="card" height={100} />)}
+        </div>
+      ) : error ? (
+        <EmptyState icon={AlertTriangle} title="Shortlist unavailable" description={error} />
+      ) : candidates.length === 0 ? (
+        <EmptyState icon={Star} title="No shortlisted candidates" description="Shortlist candidates from the leaderboard to see them here." />
+      ) : (
+        <motion.div variants={staggerContainer} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {candidates.map(candidate => (
+            <motion.div key={`${candidate.candidate_id}-${candidate.job_id}`} variants={fadeInUp} className="card" style={{ display: 'flex', alignItems: 'center', gap: 20, borderLeft: '3px solid var(--success)' }}>
+              <ScoreRing score={candidate.final_score ?? 0} size={70} strokeWidth={6} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4, flexWrap: 'wrap' }}>
+                  <p style={{ fontFamily: '"Sora",sans-serif', fontSize: 16, fontWeight: 600, color: 'var(--text-primary)' }}>{candidate.name}</p>
+                  <Badge variant="success">Shortlisted</Badge>
+                  {candidate.rank !== null && (
+                    <span style={{ fontFamily: '"JetBrains Mono",monospace', fontSize: 12, fontWeight: 600, color: 'var(--cyan)' }}>#{candidate.rank}</span>
+                  )}
+                  {candidate.confidence_label && (
+                    <Badge variant={candidate.confidence_label === 'Confident' ? 'success' : 'warning'}>
+                      {candidate.confidence_label}
+                    </Badge>
+                  )}
+                  <AIBadge label="AI Scored" />
                 </div>
-                <div style={{ display:'flex',gap:8,flexShrink:0 }}>
-                  <button className="btn-icon" title="Send Email"><Mail size={15}/></button>
-                  <button onClick={()=>navigate(`/hr/candidates/${c.id}`)} className="btn-ghost" style={{ height:36,fontSize:12,padding:'0 12px' }}><Eye size={13}/>Review</button>
+                <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                  {candidate.job_title} · {candidate.email}
+                </p>
+                <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+                  {([
+                    ['NLP', candidate.nlp_score],
+                    ['Emotion', candidate.emotion_score],
+                    ['Voice', candidate.voice_score],
+                  ] as const).map(([label, value]) => (
+                    <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{label}:</span>
+                      <span style={{ fontFamily: '"JetBrains Mono",monospace', fontSize: 13, fontWeight: 600, color: value === null ? 'var(--text-muted)' : modalityColor[label] }}>
+                        {value === null ? '—' : value}
+                      </span>
+                    </div>
+                  ))}
+                  {candidate.applied_at && (
+                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Applied {formatDate(candidate.applied_at)}</span>
+                  )}
                 </div>
-              </motion.div>
-            ))}
-          </motion.div>
-        )
-      }
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+                <a href={`mailto:${candidate.email}`} className="btn-icon" title={`Email ${candidate.name}`}>
+                  <Mail size={15} />
+                </a>
+                <button
+                  onClick={() => handleRemove(candidate)}
+                  className="btn-icon"
+                  title="Remove from shortlist"
+                  disabled={busy !== null}
+                >
+                  {busy === candidate.candidate_id ? <Loader2 size={15} className="animate-spin" /> : <XCircle size={15} />}
+                </button>
+                <button
+                  onClick={() => navigate(`/hr/candidates/${candidate.candidate_id}`, {
+                    state: { candidate: { candidate_id: candidate.candidate_id, job_id: candidate.job_id } },
+                  })}
+                  className="btn-ghost"
+                  style={{ height: 36, fontSize: 12, padding: '0 12px' }}
+                >
+                  <Eye size={13} />Review
+                </button>
+              </div>
+            </motion.div>
+          ))}
+        </motion.div>
+      )}
     </motion.div>
   );
 }

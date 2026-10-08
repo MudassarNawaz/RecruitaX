@@ -2,11 +2,11 @@
 // Score color and label utilities — used by ScoreRing, ProgressBar, and all pages
 
 export const getScoreColor = (score: number): string => {
-  if (score >= 90) return '#10B981'; // emerald — Exceptional
-  if (score >= 70) return '#00D4FF'; // cyan — Strong
-  if (score >= 50) return '#F59E0B'; // amber — Average
-  if (score >= 30) return '#EF6B35'; // orange — Below Average
-  return '#EF4444';                  // red — Poor
+  if (score >= 90) return 'var(--success)'; // emerald — Exceptional
+  if (score >= 70) return 'var(--cyan)'; // cyan — Strong
+  if (score >= 50) return 'var(--warning)'; // amber — Average
+  if (score >= 30) return 'var(--score-low)'; // orange — Below Average
+  return 'var(--danger)';                  // red — Poor
 };
 
 export const getScoreLabel = (score: number): string => {

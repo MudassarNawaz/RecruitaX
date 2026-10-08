@@ -44,7 +44,7 @@ export const ScoreRing = ({
         <circle
           cx={cx} cy={cy} r={radius}
           fill="none"
-          stroke="#070F1E"
+          stroke="var(--deep)"
           strokeWidth={strokeWidth}
         />
         {/* Score ring */}
@@ -63,7 +63,7 @@ export const ScoreRing = ({
           x={cx} y={cy - 4}
           textAnchor="middle"
           dominantBaseline="central"
-          fill="#E8F0FF"
+          fill="var(--text-primary)"
           fontFamily='"JetBrains Mono", monospace'
           fontWeight={600}
           fontSize={fontSize}
@@ -74,7 +74,7 @@ export const ScoreRing = ({
         <text
           x={cx} y={cy + fontSize * 0.75}
           textAnchor="middle"
-          fill="#3D5A80"
+          fill="var(--text-muted)"
           fontFamily='"DM Sans", sans-serif'
           fontSize={subFontSize}
         >
@@ -82,7 +82,7 @@ export const ScoreRing = ({
         </text>
       </svg>
       {label && (
-        <span style={{ fontSize: 11, color: '#3D5A80', fontFamily: '"DM Sans", sans-serif' }}>
+        <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: '"DM Sans", sans-serif' }}>
           {label}
         </span>
       )}

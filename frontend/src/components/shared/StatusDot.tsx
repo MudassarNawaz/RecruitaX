@@ -8,6 +8,6 @@ export const StatusDot = ({ color = 'muted', pulse = false, label }: StatusDotPr
     <span
       className={`status-dot dot-${color}${pulse ? ' dot-pulse' : ''}`}
     />
-    {label && <span style={{ fontSize: 12, color: '#8BA3C7', fontFamily: '"DM Sans", sans-serif' }}>{label}</span>}
+    {label && <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontFamily: '"DM Sans", sans-serif' }}>{label}</span>}
   </div>
 );

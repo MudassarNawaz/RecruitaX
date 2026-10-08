@@ -33,7 +33,7 @@ export default function AdminLayout() {
   const title = pageTitleMap[pathname] || 'Admin Panel';
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: '#030B18' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--void)' }}>
       <Sidebar
         navItems={adminNav}
         isOpen={sidebarOpen}

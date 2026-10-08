@@ -9,7 +9,7 @@ interface CountdownTimerProps {
 }
 
 export const CountdownTimer = ({
-  total, remaining, size = 160, color = '#00D4FF'
+  total, remaining, size = 160, color = 'var(--cyan)'
 }: CountdownTimerProps) => {
   const strokeWidth = 10;
   const radius = (size - strokeWidth) / 2;
@@ -35,7 +35,7 @@ export const CountdownTimer = ({
         {/* Background ring */}
         <circle
           cx={cx} cy={cy} r={radius}
-          fill="none" stroke="#070F1E" strokeWidth={strokeWidth}
+          fill="none" stroke="var(--deep)" strokeWidth={strokeWidth}
         />
         {/* Progress ring */}
         <circle
@@ -52,7 +52,7 @@ export const CountdownTimer = ({
         <text
           x={cx} y={cy}
           textAnchor="middle" dominantBaseline="central"
-          fill="#E8F0FF"
+          fill="var(--text-primary)"
           fontFamily='"JetBrains Mono", monospace'
           fontWeight={600}
           fontSize={size >= 140 ? 28 : 20}

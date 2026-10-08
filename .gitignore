@@ -45,3 +45,9 @@ out/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Private applicant data and local model environments are never source code.
+backend/uploads/
+.artifacts/
+.venv/
+venv/

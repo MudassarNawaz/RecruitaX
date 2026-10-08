@@ -11,12 +11,12 @@ interface ProgressBarProps {
 }
 
 const colorMap: Record<string, string> = {
-  cyan:   '#00D4FF',
-  violet: '#818CF8',
-  blue:   '#2563EB',
-  green:  '#10B981',
-  amber:  '#F59E0B',
-  red:    '#EF4444',
+  cyan:   'var(--cyan)',
+  violet: 'var(--violet)',
+  blue:   'var(--interactive)',
+  green:  'var(--success)',
+  amber:  'var(--warning)',
+  red:    'var(--danger)',
 };
 
 export const ProgressBar = ({
@@ -42,7 +42,7 @@ export const ProgressBar = ({
       {(label || showValue) && (
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
           {label && (
-            <span style={{ fontSize: 12, color: '#8BA3C7', fontFamily: '"DM Sans", sans-serif' }}>
+            <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontFamily: '"DM Sans", sans-serif' }}>
               {label}
             </span>
           )}

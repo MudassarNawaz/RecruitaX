@@ -39,7 +39,7 @@ export default function HRLayout() {
       : 'RecruitaX HR');
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: '#030B18' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--void)' }}>
       <Sidebar
         navItems={hrNav}
         isOpen={sidebarOpen}

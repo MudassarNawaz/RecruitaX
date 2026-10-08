@@ -90,7 +90,7 @@ export default function CandidateLayout() {
   useEffect(() => { setSidebarOpen(false); }, [pathname]);
 
   return (
-    <div data-recruitax-candidate-shell style={{ display: 'flex', minHeight: '100vh', background: '#030B18' }}>
+    <div data-recruitax-candidate-shell style={{ display: 'flex', minHeight: '100vh', background: 'var(--void)' }}>
       <Sidebar
         navItems={candidateNav}
         isOpen={sidebarOpen}

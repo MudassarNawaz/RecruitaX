@@ -9,18 +9,18 @@ import { getRoleDashboard } from '../constants/routes';
 // Suspense fallback — RecruitaX dark loading screen
 const PageLoader = () => (
   <div style={{
-    minHeight: '100vh', background: '#030B18',
+    minHeight: '100vh', background: 'var(--void)',
     display: 'flex', flexDirection: 'column',
     alignItems: 'center', justifyContent: 'center', gap: '20px'
   }}>
     <img src="/logo.png" alt="RecruitaX" style={{ width: 60, height: 60, borderRadius: 12, objectFit: 'cover' }} />
-    <p style={{ fontFamily: 'Sora, sans-serif', fontSize: 18, fontWeight: 700, color: '#E8F0FF', letterSpacing: 1 }}>
-      Recruita<span style={{ color: '#00D4FF' }}>X</span>
+    <p style={{ fontFamily: 'Sora, sans-serif', fontSize: 18, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: 1 }}>
+      Recruita<span style={{ color: 'var(--cyan)' }}>X</span>
     </p>
-    <div style={{ width: 200, height: 2, background: 'rgba(255,255,255,0.06)', borderRadius: 1, overflow: 'hidden' }}>
+    <div style={{ width: 200, height: 2, background: 'rgba(var(--neutral-rgb),0.06)', borderRadius: 1, overflow: 'hidden' }}>
       <div style={{
         height: '100%', width: '60%', borderRadius: 1,
-        background: 'linear-gradient(90deg, #1B4FD8, #00D4FF)',
+        background: 'linear-gradient(90deg, var(--primary), var(--cyan))',
         animation: 'none'
       }} />
     </div>

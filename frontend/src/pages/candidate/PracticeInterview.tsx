@@ -1,210 +1,190 @@
-// src/pages/candidate/PracticeInterview.tsx
-// Practice mode: violet theme, no API uploads, no proctoring
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Video, VideoOff, Mic, MicOff, Volume2, RefreshCw, CheckCircle, Zap, ArrowLeft, X } from 'lucide-react';
-import { CountdownTimer } from '../../components/ui/CountdownTimer';
-import { Badge } from '../../components/ui/Badge';
-import { formatDuration } from '../../utils/formatters';
+import { motion } from 'framer-motion';
+import { ArrowLeft, Mic, RefreshCw, Video, CheckCircle } from 'lucide-react';
+import { isAxiosError } from 'axios';
+import toast from 'react-hot-toast';
+import { practiceApi } from '../../api/practice.api';
+import type { PracticeQuestion, PracticeFeedback } from '../../api/practice.api';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { staggerContainer, fadeInUp } from '../../constants/animations';
 
-const PRACTICE_QUESTIONS = [
-  { id:'p1', text:'Tell me about yourself and your professional background.' },
-  { id:'p2', text:'What is your greatest professional achievement so far?' },
-  { id:'p3', text:'Describe a time you overcame a significant challenge at work.' },
-  { id:'p4', text:'Where do you see yourself in five years?' },
-  { id:'p5', text:'Why are you interested in this position?' },
-];
-
-type Phase = 'setup'|'active'|'done';
+type Phase = 'setup' | 'ready' | 'recording' | 'evaluating' | 'feedback' | 'done';
+const message = (error: unknown) => isAxiosError<{ detail?: string }>(error)
+  ? error.response?.data?.detail || 'Could not reach practice analysis. Please retry.'
+  : error instanceof Error ? error.message : 'Practice failed. Please retry.';
 
 export default function PracticeInterview() {
   const navigate = useNavigate();
-  const videoRef  = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream|null>(null);
+  const [questions, setQuestions] = useState<PracticeQuestion[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [phase, setPhase] = useState<Phase>('setup');
+  const [starting, setStarting] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [remaining, setRemaining] = useState(60);
+  const [results, setResults] = useState<PracticeFeedback[]>([]);
+  const stream = useRef<MediaStream | null>(null);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const pendingBlob = useRef<Blob | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
+  const finishRef = useRef<() => void>(() => {});
+  const current = questions[index];
+  const feedback = results.find(item => item.questionId === current?.id);
 
-  const [phase, setPhase]           = useState<Phase>('setup');
-  const [qIdx, setQIdx]             = useState(0);
-  const [timeLeft, setTimeLeft]     = useState(60);
-  const [micOn, setMicOn]           = useState(true);
-  const [camOn, setCamOn]           = useState(true);
-  const [completed, setCompleted]   = useState<boolean[]>(Array(PRACTICE_QUESTIONS.length).fill(false));
-
-  const questions = PRACTICE_QUESTIONS;
-  const currentQ  = questions[qIdx];
-
-  const startCamera = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video:true, audio:true });
-      streamRef.current = stream;
-      setPhase('active');
-    } catch {
-      // Allow practice without camera
-      setPhase('active');
+  const stopMedia = () => {
+    if (recorder.current && recorder.current.state !== 'inactive') {
+      recorder.current.onstop = null;
+      recorder.current.stop();
     }
+    stream.current?.getTracks().forEach(track => track.stop());
+    stream.current = null;
   };
-
   useEffect(() => {
-    if (phase === 'active' && videoRef.current && streamRef.current) {
-      videoRef.current.srcObject = streamRef.current;
-      videoRef.current.muted = true;
-    }
+    mounted.current = true;
+    const request = new AbortController();
+    practiceApi.questions(request.signal).then(({ data }) => setQuestions(data))
+      .catch(failure => { if (!request.signal.aborted) setError(message(failure)); })
+      .finally(() => { if (!request.signal.aborted) setLoading(false); });
+    return () => {
+      mounted.current = false;
+      request.abort(); controller.current?.abort();
+      stopMedia(); pendingBlob.current = null;
+    };
+  }, []);
+  useEffect(() => { if (video.current) video.current.srcObject = stream.current; }, [phase]);
+  useEffect(() => {
+    if (phase !== 'recording') return;
+    const deadline = Date.now() + 60000;
+    const timer = window.setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (seconds === 0) { clearInterval(timer); finishRef.current(); }
+    }, 250);
+    return () => clearInterval(timer);
   }, [phase]);
 
-  useEffect(() => {
-    if (phase!=='active') return;
-    setTimeLeft(60);
-    const t = setInterval(()=>setTimeLeft(p=>{if(p<=1){clearInterval(t);handleNext();return 0;}return p-1;}),1000);
-    return ()=>clearInterval(t);
-  }, [phase,qIdx]);
-
-  useEffect(() => {
-    if (phase!=='active') return;
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(currentQ.text);
-      u.rate = 0.9; window.speechSynthesis.speak(u);
-    }
-  }, [phase,qIdx]);
-
-  const handleNext = () => {
-    setCompleted(c=>{const n=[...c];n[qIdx]=true;return n;});
-    if (qIdx+1>=questions.length) {
-      streamRef.current?.getTracks().forEach(t=>t.stop());
-      window.speechSynthesis?.cancel();
-      setPhase('done');
-    } else {
-      setQIdx(qIdx+1);
+  const start = async () => {
+    setStarting(true); setError('');
+    const request = new AbortController(); controller.current = request;
+    try {
+      await practiceApi.ready(request.signal);
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('Recording requires a supported browser and HTTPS or localhost.');
+      let media: MediaStream;
+      try { media = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); }
+      catch { media = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      if (!mounted.current) { media.getTracks().forEach(track => track.stop()); return; }
+      stream.current = media; setPhase('ready');
+    } catch (failure) { if (mounted.current) { setError(message(failure)); toast.error(message(failure)); } }
+    finally { if (mounted.current) setStarting(false); }
+  };
+  const evaluate = async (blob: Blob) => {
+    setPhase('evaluating'); setError('');
+    const request = new AbortController(); controller.current = request;
+    try {
+      const { data } = await practiceApi.evaluate(current.id, blob, request.signal);
+      if (!mounted.current) return;
+      setResults(previous => [...previous.filter(item => item.questionId !== data.questionId), data]);
+      pendingBlob.current = null; setPhase('feedback');
+    } catch (failure) {
+      if (!mounted.current) return;
+      setError(message(failure)); toast.error(message(failure)); setPhase('feedback');
     }
   };
-
-  const reset = () => {
-    setQIdx(0); setCompleted(Array(questions.length).fill(false)); setPhase('active');
+  const record = () => {
+    setError(''); pendingBlob.current = null;
+    setResults(previous => previous.filter(item => item.questionId !== current.id));
+    if (!stream.current?.getAudioTracks().some(track => track.readyState === 'live')) {
+      setError('Microphone disconnected. Restart practice to reconnect.'); stopMedia(); setPhase('setup'); return;
+    }
+    try {
+      const mime = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4', 'audio/webm'].find(type => MediaRecorder.isTypeSupported(type));
+      if (!mime) throw new Error('Your browser cannot record WebM or MP4. Try Chrome or Edge.');
+      const next = new MediaRecorder(stream.current, { mimeType: mime, videoBitsPerSecond: 350000, audioBitsPerSecond: 64000 });
+      const chunks: Blob[] = [];
+      let size = 0, failed = false;
+      next.ondataavailable = event => {
+        if (!mounted.current) return;
+        size += event.data.size;
+        if (size > 5 * 1024 * 1024) {
+          failed = true; chunks.length = 0;
+          if (next.state !== 'inactive') next.stop();
+          setError('Recording exceeded 5 MB. Try a shorter answer.'); setPhase('ready');
+        } else if (!failed && event.data.size) chunks.push(event.data);
+      };
+      next.onerror = () => { failed = true; if (mounted.current) { setError('Recording failed. Check your microphone and retry.'); setPhase('ready'); } };
+      next.onstop = () => {
+        if (!mounted.current || failed) return;
+        const blob = new Blob(chunks, { type: next.mimeType });
+        if (!blob.size) { setError('No audio was recorded. Please try again.'); setPhase('ready'); return; }
+        pendingBlob.current = blob; void evaluate(blob);
+      };
+      recorder.current = next; next.start(1000); setRemaining(60); setPhase('recording');
+    } catch (failure) { setError(message(failure)); }
   };
+  const finish = () => {
+    if (recorder.current?.state === 'recording') { setPhase('evaluating'); recorder.current.stop(); }
+  };
+  finishRef.current = finish;
+  const next = () => {
+    pendingBlob.current = null; setError('');
+    if (index + 1 === questions.length) { stopMedia(); setPhase('done'); }
+    else { setIndex(index + 1); setPhase('ready'); }
+  };
+  const reset = () => { stopMedia(); setResults([]); setIndex(0); setError(''); pendingBlob.current = null; setPhase('setup'); };
+  const measured = results.filter(item => item.score !== null);
+  const average = measured.length ? measured.reduce((sum, item) => sum + item.score!, 0) / measured.length : null;
 
-  const timerColor = timeLeft>20?'#818CF8':timeLeft>10?'#F59E0B':'#EF4444';
-
-  if (phase==='setup') return (
-    <div style={{ minHeight:'100vh',background:'#030B18',display:'flex',alignItems:'center',justifyContent:'center',padding:24 }}>
-      <motion.div initial={{ opacity:0,y:20 }} animate={{ opacity:1,y:0 }} style={{ textAlign:'center',maxWidth:480 }}>
-        <div style={{ width:80,height:80,borderRadius:'50%',background:'rgba(129,140,248,0.10)',border:'1px solid rgba(129,140,248,0.25)',display:'flex',alignItems:'center',justifyContent:'center',margin:'0 auto 24px' }}>
-          <Zap size={36} color="#818CF8"/>
-        </div>
-        <h1 style={{ fontFamily:'"Sora",sans-serif',fontSize:28,fontWeight:700,color:'#E8F0FF',marginBottom:12 }}>Practice Interview</h1>
-        <p style={{ color:'#8BA3C7',fontSize:15,lineHeight:1.7,marginBottom:28 }}>
-          Sharpen your interview skills with {questions.length} practice questions. No data is stored — this is for practice only.
-        </p>
-        <div style={{ background:'rgba(129,140,248,0.06)',border:'1px solid rgba(129,140,248,0.15)',borderLeft:'3px solid #818CF8',borderRadius:12,padding:'14px 18px',marginBottom:28,textAlign:'left' }}>
-          <p style={{ fontSize:13,color:'#8BA3C7' }}>Each question gives you <strong style={{ color:'#E8F0FF' }}>60 seconds</strong>. Practice speaking clearly, maintaining eye contact, and staying confident.</p>
-        </div>
-        <button onClick={startCamera} className="btn-primary btn-primary-lg" style={{ width:'100%',justifyContent:'center',background:'linear-gradient(135deg,#4C1D95,#818CF8)', marginBottom: 16 }}>
-          <Video size={18}/> Start Practice
-        </button>
-        <button onClick={()=>navigate('/candidate/dashboard')} style={{ width:'100%', background:'transparent', border:'1px solid rgba(255,255,255,0.08)', color:'#8BA3C7', height: 44, borderRadius: 10, display:'flex', alignItems:'center', justifyContent:'center', gap: 8, cursor:'pointer', fontSize: 14, fontWeight: 500 }} onMouseOver={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; e.currentTarget.style.color = '#E8F0FF'; }} onMouseOut={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#8BA3C7'; }}>
-          <ArrowLeft size={16} /> Back to Dashboard
-        </button>
-      </motion.div>
-    </div>
-  );
-
-  if (phase==='done') return (
-    <div style={{ minHeight:'100vh',background:'#030B18',display:'flex',alignItems:'center',justifyContent:'center',padding:24 }}>
-      <motion.div initial={{ opacity:0,scale:0.9 }} animate={{ opacity:1,scale:1 }} style={{ textAlign:'center',maxWidth:420 }}>
-        <CheckCircle size={64} color="#818CF8" style={{ marginBottom:16 }}/>
-        <h1 style={{ fontFamily:'"Sora",sans-serif',fontSize:28,fontWeight:700,color:'#E8F0FF',marginBottom:12 }}>Practice Complete! 🎉</h1>
-        <p style={{ color:'#8BA3C7',fontSize:15,lineHeight:1.7,marginBottom:28 }}>You completed all {questions.length} practice questions. Keep practicing to improve your interview confidence!</p>
-        <div style={{ display:'flex',flexDirection:'column',gap:10 }}>
-          <button onClick={reset} className="btn-primary btn-primary-lg" style={{ width:'100%',justifyContent:'center',background:'linear-gradient(135deg,#4C1D95,#818CF8)' }}>
-            <RefreshCw size={16}/> Practice Again
-          </button>
-          <button onClick={()=>navigate('/candidate/jobs')} className="btn-ghost" style={{ width:'100%',justifyContent:'center',height:48 }}>
-            Browse Real Jobs
-          </button>
-        </div>
-      </motion.div>
-    </div>
-  );
-
-  return (
-    <div style={{ minHeight:'100vh',background:'#030B18',display:'flex',flexDirection:'column' }}>
-      {/* Header */}
-      <div className="min-h-[56px] bg-[#030B18]/95 border-b border-white/5 flex flex-wrap items-center justify-between px-4 sm:px-6 py-2 gap-3 shrink-0">
-        <div style={{ display:'flex',alignItems:'center',gap:10 }}>
-          <img src="/logo.png" alt="RecruitaX" style={{ width:28,height:28,borderRadius:6 }}/>
-          <span style={{ fontFamily:'"Sora",sans-serif',fontSize:16,fontWeight:700,color:'#E8F0FF' }}>Practice Mode</span>
-        </div>
-        <div style={{ display:'flex',alignItems:'center',gap:12 }}>
-          <Badge variant="practice"><Zap size={11}/> Practice</Badge>
-          <span style={{ fontFamily:'"JetBrains Mono",monospace',fontSize:13,color:'#8BA3C7' }}>Q{qIdx+1}/{questions.length}</span>
-          <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.1)' }} />
-          <button onClick={() => { if(window.confirm('Leave practice? Your progress will be lost.')) navigate('/candidate/dashboard') }} style={{ background:'transparent', border:'none', color:'#EF4444', cursor:'pointer', display:'flex', alignItems:'center', gap:6, fontSize:13, fontWeight:500, padding:'6px 10px', borderRadius:6 }} onMouseOver={(e) => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'; }} onMouseOut={(e) => { e.currentTarget.style.background = 'transparent'; }}>
-            <X size={16} /> Leave
-          </button>
-        </div>
-      </div>
-
-      {/* Content */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_300px] overflow-y-auto lg:overflow-hidden">
-        <div className="flex flex-col p-4 sm:p-6 gap-4 lg:overflow-y-auto">
-          {/* Camera */}
-          <div style={{ position:'relative',flex:1,background:'#070F1E',borderRadius:16,border:'1px solid rgba(129,140,248,0.15)',overflow:'hidden',maxHeight:340 }}>
-            <video ref={videoRef} autoPlay playsInline style={{ width:'100%',height:'100%',objectFit:'cover' }}/>
-            {!camOn && <div style={{ position:'absolute',inset:0,background:'rgba(7,15,30,0.9)',display:'flex',alignItems:'center',justifyContent:'center' }}><VideoOff size={36} color="#3D5A80"/></div>}
+  return <motion.main variants={staggerContainer} initial="hidden" animate="show" style={{ maxWidth: 960, margin: '0 auto', padding: '28px 20px 80px' }}>
+    <button className="btn-ghost" onClick={() => {
+      if (phase === 'setup' || phase === 'done' || window.confirm('Leave practice? Your answers and feedback will be discarded.')) navigate('/candidate/dashboard');
+    }}><ArrowLeft size={16}/>Back to Dashboard</button>
+    <motion.section variants={fadeInUp} style={{ margin: '24px 0' }}>
+      <h1>Practice Interview</h1>
+      <p style={{ color: 'var(--text-secondary)', marginTop: 8 }}>Private AI feedback for you. HR cannot access practice results. Feedback disappears when you leave or refresh.</p>
+    </motion.section>
+    {loading ? <LoadingSkeleton variant="card" height={240}/> : !questions.length ? <EmptyState title="Practice unavailable" description={error || 'No practice questions are available.'}/> : <>
+      {error && <p role="alert" style={{ color: 'var(--danger)', marginBottom: 16 }}>{error}</p>}
+      {phase === 'setup' && <motion.section variants={fadeInUp} className="card">
+        <h2>Prepare with {questions.length} workplace questions</h2>
+        <p style={{ margin: '16px 0', color: 'var(--text-secondary)' }}>Read each question, then record up to 60 seconds. AI transcribes your answer and compares its content with an example. You can review your transcript and speaking rate after each answer.</p>
+        <p style={{ marginBottom: 20, color: 'var(--text-secondary)' }}>Your recording is sent to the AI service for processing using temporary files that are deleted afterward. No practice interview or result is saved to your account. A microphone is required; camera is optional.</p>
+        <button className="btn-primary" disabled={starting} onClick={() => void start()}><Video size={18}/>{starting ? 'Checking AI and microphone...' : 'Start Practice'}</button>
+      </motion.section>}
+      {['ready', 'recording', 'evaluating', 'feedback'].includes(phase) && <section className="card" style={{ display: 'grid', gap: 20 }}>
+        <p style={{ color: 'var(--violet)' }}>Question {index + 1} of {questions.length}</p>
+        <h2>{current.text}</h2>
+        {['ready', 'recording'].includes(phase) && <>
+          <video ref={video} autoPlay muted playsInline style={{ width: '100%', maxHeight: 300, background: 'var(--deep)', borderRadius: 12 }}/>
+          <p role="status" style={{ color: 'var(--text-secondary)' }}>{phase === 'recording' ? `Recording: ${remaining} seconds remaining` : 'Read the question, then start your answer.'}</p>
+          <button className="btn-primary" onClick={phase === 'recording' ? finish : record}><Mic size={18}/>{phase === 'recording' ? 'Finish answer and evaluate' : 'Record answer'}</button>
+        </>}
+        {phase === 'evaluating' && <div role="status"><LoadingSkeleton variant="card" height={100}/><p>AI is transcribing and evaluating your answer. This may take a few minutes.</p></div>}
+        {phase === 'feedback' && <>
+          {feedback && <>
+            <h3>Answer-content score: {feedback.score === null ? 'Not available' : `${feedback.score.toFixed(1)} / 100`}</h3>
+            <p>{feedback.note}</p>
+            <h3>Your transcript</h3><p style={{ whiteSpace: 'pre-wrap' }}>{feedback.transcript || 'No speech was detected.'}</p>
+            <p>Speaking rate: {feedback.wordsPerMinute ?? 'Not measured'} words/min · Pauses: {feedback.pauseCount ?? 'Not measured'}</p>
+            <h3>Example to learn from</h3><p>{feedback.exampleAnswer}</p>
+            <p style={{ color: 'var(--text-secondary)' }}>Compare the actions and details you mentioned with the example. Practise adding a clear approach, checks and outcome in your own words.</p>
+          </>}
+          {!feedback && pendingBlob.current && <button className="btn-primary" onClick={() => { if (pendingBlob.current) void evaluate(pendingBlob.current); }}>Retry evaluation</button>}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            <button className="btn-ghost" onClick={() => { pendingBlob.current = null; setError(''); setPhase('ready'); }}><RefreshCw size={16}/>Record again</button>
+            <button className="btn-primary" onClick={next}>{index + 1 === questions.length ? 'Finish practice' : 'Next question'}</button>
           </div>
-
-          {/* Question */}
-          <AnimatePresence mode="wait">
-            <motion.div key={qIdx} initial={{ opacity:0,y:10 }} animate={{ opacity:1,y:0 }} exit={{ opacity:0,y:-10 }}
-              style={{ background:'rgba(129,140,248,0.04)',border:'1px solid rgba(129,140,248,0.15)',borderLeft:'3px solid #818CF8',borderRadius:14,padding:'20px 24px' }}
-            >
-              <div style={{ display:'flex',alignItems:'center',gap:10,marginBottom:12 }}>
-                <span style={{ padding:'3px 10px',background:'rgba(129,140,248,0.15)',border:'1px solid rgba(129,140,248,0.30)',borderRadius:20,fontSize:11,color:'#818CF8',fontWeight:600 }}>Q{qIdx+1}</span>
-                <button onClick={()=>{window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(currentQ.text);u.rate=0.9;window.speechSynthesis.speak(u);}} style={{ marginLeft:'auto',background:'none',border:'none',color:'#3D5A80',cursor:'pointer',display:'flex',alignItems:'center',gap:4,fontSize:12 }}>
-                  <Volume2 size={13}/>Re-read
-                </button>
-              </div>
-              <p style={{ fontFamily:'"Sora",sans-serif',fontSize:16,fontWeight:600,color:'#E8F0FF',lineHeight:1.6 }}>{currentQ.text}</p>
-            </motion.div>
-          </AnimatePresence>
-
-          {/* Controls */}
-          <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between' }}>
-            <div style={{ display:'flex',gap:10 }}>
-              <button onClick={()=>{streamRef.current?.getAudioTracks().forEach(t=>{t.enabled=!micOn;});setMicOn(!micOn);}} className={micOn?'btn-icon':'btn-danger'} style={{ width:42,height:42,borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center' }}>
-                {micOn?<Mic size={17} color="#E8F0FF" />:<MicOff size={17} color="#E8F0FF" />}
-              </button>
-              <button onClick={()=>{streamRef.current?.getVideoTracks().forEach(t=>{t.enabled=!camOn;});setCamOn(!camOn);}} className={camOn?'btn-icon':'btn-danger'} style={{ width:42,height:42,borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center' }}>
-                {camOn?<Video size={17} color="#E8F0FF" />:<VideoOff size={17} color="#E8F0FF" />}
-              </button>
-            </div>
-            <button onClick={handleNext} style={{ height:44,padding:'0 24px',borderRadius:10,border:'none',cursor:'pointer',fontSize:14,fontWeight:500,display:'inline-flex',alignItems:'center',gap:8,background:'linear-gradient(135deg,#4C1D95,#818CF8)',color:'#fff' }}>
-              {qIdx+1<questions.length?'Next Question →':'Finish Practice ✓'}
-            </button>
-          </div>
-        </div>
-
-        {/* Right */}
-        <div className="bg-[#070F1E] lg:border-l border-white/5 flex flex-col p-4 sm:p-5 gap-4 lg:overflow-y-auto">
-          <div style={{ textAlign:'center',padding:'16px 0' }}>
-            <CountdownTimer total={60} remaining={timeLeft} size={130} color={timerColor}/>
-            <p style={{ fontFamily:'"JetBrains Mono",monospace',fontSize:26,fontWeight:600,color:timerColor,marginTop:8 }}>{formatDuration(timeLeft)}</p>
-          </div>
-          <div>
-            <p style={{ fontSize:11,color:'#3D5A80',fontWeight:500,letterSpacing:'0.5px',marginBottom:10 }}>QUESTIONS</p>
-            {questions.map((q,i) => (
-              <div key={q.id} style={{ display:'flex',alignItems:'center',gap:8,marginBottom:8 }}>
-                <div style={{ width:22,height:22,borderRadius:'50%',flexShrink:0,background:completed[i]?'rgba(129,140,248,0.15)':i===qIdx?'rgba(129,140,248,0.15)':'rgba(255,255,255,0.03)',border:`1px solid ${completed[i]?'rgba(129,140,248,0.40)':i===qIdx?'rgba(129,140,248,0.40)':'rgba(255,255,255,0.06)'}`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:10,fontWeight:600,color:i===qIdx?'#818CF8':'#3D5A80' }}>
-                  {completed[i]?'✓':i+1}
-                </div>
-                <p style={{ fontSize:11,color:i===qIdx?'#E8F0FF':'#3D5A80',flex:1,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap' }}>{q.text.slice(0,40)}...</p>
-              </div>
-            ))}
-          </div>
-          <div style={{ marginTop:'auto',padding:12,background:'rgba(129,140,248,0.05)',border:'1px solid rgba(129,140,248,0.10)',borderRadius:8 }}>
-            <p style={{ fontSize:11,color:'#3D5A80',lineHeight:1.6 }}>Practice mode — no data stored, no AI scoring. For real AI evaluation, apply to a job.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+        </>}
+      </section>}
+      {phase === 'done' && <motion.section variants={fadeInUp} className="card">
+        <CheckCircle size={36} color="var(--success)"/><h2>Practice complete</h2>
+        <p style={{ margin: '16px 0' }}>Average answer-content score: {average === null ? 'Not available' : `${average.toFixed(1)} / 100`} ({measured.length} of {questions.length} answers scored).</p>
+        {results.map(result => <details key={result.questionId} style={{ marginBottom: 16 }}><summary>{questions.find(q => q.id === result.questionId)?.text} — {result.score === null ? 'Not scored' : `${result.score.toFixed(1)}/100`}</summary><p>{result.transcript}</p><p style={{ color: 'var(--text-secondary)' }}>{result.note}</p><p>Example: {result.exampleAnswer}</p></details>)}
+        <button className="btn-primary" onClick={reset}><RefreshCw size={16}/>Practice again</button>
+      </motion.section>}
+    </>}
+  </motion.main>;
 }

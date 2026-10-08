@@ -17,18 +17,18 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         toastOptions={{
           duration: 4000,
           style: {
-            background: '#111E30',
-            color: '#E8F0FF',
-            border: '1px solid rgba(255,255,255,0.08)',
+            background: 'var(--elevated)',
+            color: 'var(--text-primary)',
+            border: '1px solid rgba(var(--neutral-rgb),0.08)',
             borderRadius: '10px',
             fontFamily: '"DM Sans", sans-serif',
             fontSize: '14px',
           },
           success: {
-            iconTheme: { primary: '#10B981', secondary: '#030B18' },
+            iconTheme: { primary: 'var(--success)', secondary: 'var(--void)' },
           },
           error: {
-            iconTheme: { primary: '#EF4444', secondary: '#030B18' },
+            iconTheme: { primary: 'var(--danger)', secondary: 'var(--void)' },
           },
         }}
       />

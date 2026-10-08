@@ -49,7 +49,7 @@ export const Topbar = ({ title, onMenuClick }: TopbarProps) => {
             size={15}
             style={{
               position: 'absolute', left: 12, top: '50%',
-              transform: 'translateY(-50%)', color: '#3D5A80', pointerEvents: 'none',
+              transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none',
             }}
           />
           <input
@@ -76,10 +76,10 @@ export const Topbar = ({ title, onMenuClick }: TopbarProps) => {
               style={{
                 position: 'absolute', top: -4, right: -4,
                 width: 18, height: 18, borderRadius: '50%',
-                background: '#EF4444', color: '#fff',
+                background: 'var(--danger)', color: '#fff',
                 fontSize: 10, fontWeight: 700,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                border: '2px solid #030B18',
+                border: '2px solid var(--void)',
               }}
             >
               {unreadCount > 9 ? '9+' : unreadCount}
@@ -90,7 +90,7 @@ export const Topbar = ({ title, onMenuClick }: TopbarProps) => {
         {/* Avatar */}
         <div style={{
           width: 34, height: 34, borderRadius: '50%',
-          background: 'linear-gradient(135deg, #1B4FD8, #00D4FF)',
+          background: 'linear-gradient(135deg, var(--primary), var(--cyan))',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontFamily: '"Sora", sans-serif', fontSize: 12, fontWeight: 700,
           color: '#fff', cursor: 'pointer', flexShrink: 0,

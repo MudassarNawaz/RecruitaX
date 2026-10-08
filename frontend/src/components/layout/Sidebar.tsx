@@ -32,8 +32,8 @@ export const Sidebar = ({ navItems, isOpen, onClose }: SidebarProps) => {
   const sidebarContent = (
     <div style={{
       width: 240, height: '100%',
-      background: '#070F1E',
-      borderRight: '1px solid rgba(255,255,255,0.04)',
+      background: 'var(--deep)',
+      borderRight: '1px solid rgba(var(--neutral-rgb),0.04)',
       display: 'flex', flexDirection: 'column',
     }}>
       {/* Logo */}
@@ -41,7 +41,7 @@ export const Sidebar = ({ navItems, isOpen, onClose }: SidebarProps) => {
         <div style={{
           height: 72, padding: '0 24px',
           display: 'flex', alignItems: 'center', gap: 10,
-          borderBottom: '1px solid rgba(255,255,255,0.04)',
+          borderBottom: '1px solid rgba(var(--neutral-rgb),0.04)',
           flexShrink: 0,
         }}>
           <img
@@ -51,9 +51,9 @@ export const Sidebar = ({ navItems, isOpen, onClose }: SidebarProps) => {
           />
           <span style={{
             fontFamily: '"Sora", sans-serif',
-            fontSize: 18, fontWeight: 700, color: '#E8F0FF',
+            fontSize: 18, fontWeight: 700, color: 'var(--text-primary)',
           }}>
-            Recruita<span style={{ color: '#00D4FF' }}>X</span>
+            Recruita<span style={{ color: 'var(--cyan)' }}>X</span>
           </span>
           {/* Mobile close button */}
           <button
@@ -61,7 +61,7 @@ export const Sidebar = ({ navItems, isOpen, onClose }: SidebarProps) => {
             onClick={onClose}
             style={{
               marginLeft: 'auto', background: 'none', border: 'none',
-              color: '#3D5A80', cursor: 'pointer', padding: 4, display: 'flex',
+              color: 'var(--text-muted)', cursor: 'pointer', padding: 4, display: 'flex',
             }}
           >
             <X size={18} />
@@ -93,13 +93,13 @@ export const Sidebar = ({ navItems, isOpen, onClose }: SidebarProps) => {
       {/* User footer */}
       <div style={{
         padding: 16,
-        borderTop: '1px solid rgba(255,255,255,0.04)',
+        borderTop: '1px solid rgba(var(--neutral-rgb),0.04)',
         display: 'flex', alignItems: 'center', gap: 10,
         flexShrink: 0,
       }}>
         <div style={{
           width: 36, height: 36, borderRadius: '50%',
-          background: 'linear-gradient(135deg, #1B4FD8, #00D4FF)',
+          background: 'linear-gradient(135deg, var(--primary), var(--cyan))',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontFamily: '"Sora", sans-serif', fontSize: 13, fontWeight: 700,
           color: '#fff', flexShrink: 0,
@@ -107,11 +107,11 @@ export const Sidebar = ({ navItems, isOpen, onClose }: SidebarProps) => {
           {initials}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={{ fontSize: 13, fontWeight: 500, color: '#E8F0FF',
+          <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)',
             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {user?.name || 'User'}
           </p>
-          <p style={{ fontSize: 11, color: '#3D5A80', textTransform: 'capitalize' }}>
+          <p style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'capitalize' }}>
             {user?.role?.replace('_', ' ') || 'Role'}
           </p>
         </div>

@@ -1,13 +1,15 @@
 // src/pages/auth/Register.tsx
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { User, Mail, Phone, Lock, Eye, EyeOff, Upload, X, CheckCircle, ChevronRight } from 'lucide-react';
+import { User, Mail, Phone, Lock, Eye, EyeOff, CheckCircle, ChevronRight } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import toast from 'react-hot-toast';
 import { authApi } from '../../api/auth.api';
+import { GoogleSignInButton } from '../../components/ui/GoogleSignInButton';
+import type { RegisterPayload } from '../../api/auth.api';
 import { fadeInUp, staggerContainer } from '../../constants/animations';
 import { useAuthStore } from '../../store/authStore';
 import { getRoleDashboard } from '../../constants/routes';
@@ -18,7 +20,7 @@ const schema = z.object({
   lastName:        z.string().min(2, 'Min 2 characters').max(30),
   email:           z.string().email('Enter a valid email address'),
   phone:           z.string().min(10, 'Enter a valid phone number').max(15),
-  role:            z.enum(['candidate', 'hr_manager', 'admin']),
+  role:            z.enum(['candidate', 'hr_manager']),
   password:        z.string()
     .min(8, 'At least 8 characters')
     .regex(/[A-Z]/, 'Include an uppercase letter')
@@ -41,7 +43,7 @@ const getStrength = (pw: string) => {
   return score;
 };
 const strengthLabel  = ['', 'Very Weak', 'Weak', 'Fair', 'Strong', 'Very Strong'];
-const strengthColor  = ['', '#EF4444', '#EF4444', '#F59E0B', '#10B981', '#10B981'];
+const strengthColor  = ['', 'var(--danger)', 'var(--danger)', 'var(--warning)', 'var(--success)', 'var(--success)'];
 
 
 
@@ -50,8 +52,9 @@ export default function Register() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading]         = useState(false);
   const [apiError, setApiError]       = useState('');
-  const [cvFile, setCvFile]           = useState<File | null>(null);
-  const [cvDragOver, setCvDragOver]   = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [pendingPayload, setPendingPayload] = useState<RegisterPayload | null>(null);
   const navigate  = useNavigate();
   const { login } = useAuthStore();
 
@@ -66,69 +69,72 @@ export default function Register() {
   const agree    = watch('agreeTerms');
   const strength = getStrength(password);
 
-  // Drag-and-drop for CV
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault(); setCvDragOver(false);
-    const f = e.dataTransfer.files[0];
-    if (f && (f.type.includes('pdf') || f.name.match(/\.(doc|docx)$/))) {
-      if (f.size > 5 * 1024 * 1024) { toast.error('File too large (max 5MB)'); return; }
-      setCvFile(f);
-    } else {
-      toast.error('Only PDF, DOC, DOCX files are accepted');
-    }
-  }, []);
-
-  const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    if (f.size > 5 * 1024 * 1024) { toast.error('File too large (max 5MB)'); return; }
-    setCvFile(f);
-  };
-
-  const handleGoogleLogin = async () => {
+  const onGoogle = async (credential: string) => {
+    if (loading) return;
+    if (!agree) { setApiError('Please accept the terms before continuing with Google.'); return; }
     setLoading(true);
     setApiError('');
     try {
-      const res = await authApi.loginWithGoogle();
-      login(res.data.user, res.data.token);
-      toast.success('Account linked successfully!');
-      navigate(getRoleDashboard(res.data.user.role));
-    } catch (err: any) {
-      setApiError(err.response?.data?.message || 'Google registration failed.');
-    } finally {
-      setLoading(false);
-    }
+      const { data } = await authApi.google(credential, role, 'register', true);
+      login(data.user, data.token);
+      navigate(getRoleDashboard(data.user.role), { replace: true });
+    } catch (error) {
+      setApiError((error as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Google sign-up failed. Please try again.');
+    } finally { setLoading(false); }
   };
 
-  const onSubmit = async (data: FormData) => {
+  const startRegistration = async (payload: RegisterPayload) => {
     setLoading(true);
     setApiError('');
     try {
-      await authApi.register({ name: `${data.firstName} ${data.lastName}`, email: data.email, password: data.password, role: data.role, cvFile: cvFile || undefined });
-      toast.success('Account created! Signing you in...');
-      // Auto-login after registration
-      try {
-        const res = await authApi.login({ email: data.email, password: data.password, role: data.role });
-        login(res.data.user, res.data.token);
-        navigate(getRoleDashboard(res.data.user.role));
-      } catch {
-        navigate('/login');
-      }
+      const res = await authApi.register(payload);
+      setPendingPayload(payload);
+      setVerificationEmail(res.data.email);
+      setVerificationCode('');
+      toast.success('Verification code sent. Check your inbox.');
     } catch (err: unknown) {
-      const status = (err as { response?: { status?: number; data?: { message?: string } } })?.response?.status;
-      const msg    = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-
-
+      const status = (err as { response?: { status?: number; data?: { message?: string; detail?: string } } })?.response?.status;
+      const msg    = (err as { response?: { data?: { message?: string; detail?: string } } })?.response?.data?.message
+                  || (err as { response?: { data?: { message?: string; detail?: string } } })?.response?.data?.detail;
 
       if (status === 409) setApiError('An account with this email already exists. Sign in instead.');
+      else if (status === 400 && msg?.includes('email')) setApiError(msg);
       else setApiError(msg || 'Registration failed. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const labelStyle = { fontSize:12, color:'#8BA3C7', fontWeight:500 as const, letterSpacing:'0.5px', display:'block', marginBottom:6 };
-  const iconStyle  = { position:'absolute' as const, left:13, top:'50%', transform:'translateY(-50%)', color:'#3D5A80', pointerEvents:'none' as const };
+  const onSubmit = async (data: FormData) => startRegistration({
+    name: `${data.firstName} ${data.lastName}`,
+    email: data.email,
+    phone: data.phone,
+    password: data.password,
+    role: data.role,
+  });
+
+  const verifyRegistration = async () => {
+    if (!verificationEmail || !/^\d{6}$/.test(verificationCode)) {
+      setApiError('Enter the six-digit code sent to your email.');
+      return;
+    }
+    setLoading(true);
+    setApiError('');
+    try {
+      const result = await authApi.verifyRegistration(verificationEmail, verificationCode);
+      login(result.data.user, result.data.token);
+      toast.success('Email verified. Welcome to RecruitaX!');
+      navigate(getRoleDashboard(result.data.user.role));
+    } catch (err: unknown) {
+      const message = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail;
+      setApiError(message || 'Could not verify this code.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const labelStyle = { fontSize:12, color:'var(--text-secondary)', fontWeight:500 as const, letterSpacing:'0.5px', display:'block', marginBottom:6 };
+  const iconStyle  = { position:'absolute' as const, left:13, top:'50%', transform:'translateY(-50%)', color:'var(--text-muted)', pointerEvents:'none' as const };
 
   const fieldBorder = (field: keyof FormData) =>
     touchedFields[field] && errors[field]
@@ -137,8 +143,34 @@ export default function Register() {
       ? { border:'1px solid rgba(16,185,129,0.40)' }
       : {};
 
+  if (verificationEmail) {
+    return (
+      <div className="min-h-screen bg-[var(--void)] flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+        <motion.div variants={staggerContainer} initial="hidden" animate="show" style={{ width:'100%', maxWidth:440, position:'relative', zIndex:1 }}>
+          <motion.div variants={fadeInUp} style={{ textAlign:'center', marginBottom:28 }}>
+            <img src="/logo.png" alt="RecruitaX" style={{ width:46, height:46, borderRadius:10, objectFit:'cover', marginBottom:10 }}/>
+            <h1 style={{ fontFamily:'"Sora",sans-serif', fontSize:22, fontWeight:700, color:'var(--text-primary)', marginBottom:6 }}>Verify your email</h1>
+            <p style={{ color:'var(--text-secondary)', fontSize:13, lineHeight:1.7 }}>We sent a six-digit code to <strong style={{ color:'var(--text-primary)' }}>{verificationEmail}</strong>. Your account will be created after verification.</p>
+          </motion.div>
+          <motion.div variants={fadeInUp} className="card p-5 sm:p-8">
+            {apiError && <p style={{ fontSize:13, color:'var(--danger)', marginBottom:16 }}>⚠ {apiError}</p>}
+            <label style={labelStyle}>VERIFICATION CODE</label>
+            <input value={verificationCode} onChange={event => setVerificationCode(event.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" className="input-dark" style={{ textAlign:'center', letterSpacing:8, fontFamily:'"JetBrains Mono",monospace', fontSize:22, marginBottom:16 }}/>
+            <button type="button" onClick={verifyRegistration} className="btn-primary btn-primary-lg" style={{ width:'100%', justifyContent:'center' }} disabled={loading}>
+              {loading ? 'Verifying…' : <>Verify and create account <ChevronRight size={16}/></>}
+            </button>
+            <div style={{ display:'flex', justifyContent:'space-between', gap:12, marginTop:16 }}>
+              <button type="button" onClick={() => { setVerificationEmail(null); setApiError(''); }} className="btn-ghost" style={{ height:36, fontSize:12 }}>Use another email</button>
+              <button type="button" onClick={() => pendingPayload && void startRegistration(pendingPayload)} className="btn-ghost" style={{ height:36, fontSize:12 }} disabled={loading}>Resend code</button>
+            </div>
+          </motion.div>
+        </motion.div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#030B18] flex items-center justify-center py-8 px-4 sm:p-8 relative overflow-hidden">
+    <div className="min-h-screen bg-[var(--void)] flex items-center justify-center py-8 px-4 sm:p-8 relative overflow-hidden">
       {/* Ambient orbs */}
       <div style={{ position:'absolute', width:450, height:450, background:'radial-gradient(circle, rgba(27,79,216,0.10) 0%, transparent 70%)', top:'0%', right:'0%', pointerEvents:'none' }}/>
       <div style={{ position:'absolute', width:300, height:300, background:'radial-gradient(circle, rgba(129,140,248,0.07) 0%, transparent 70%)', bottom:'10%', left:'5%', pointerEvents:'none' }}/>
@@ -151,14 +183,14 @@ export default function Register() {
         <motion.div variants={fadeInUp} style={{ textAlign:'center', marginBottom:28 }}>
           <div style={{ display:'inline-flex', alignItems:'center', gap:10, marginBottom:10 }}>
             <img src="/logo.png" alt="RecruitaX" style={{ width:42, height:42, borderRadius:9, objectFit:'cover' }}/>
-            <span style={{ fontFamily:'"Sora",sans-serif', fontSize:24, fontWeight:700, color:'#E8F0FF' }}>
-              Recruita<span style={{ color:'#00D4FF' }}>X</span>
+            <span style={{ fontFamily:'"Sora",sans-serif', fontSize:24, fontWeight:700, color:'var(--text-primary)' }}>
+              Recruita<span style={{ color:'var(--cyan)' }}>X</span>
             </span>
           </div>
-          <h1 style={{ fontFamily:'"Sora",sans-serif', fontSize:20, fontWeight:700, color:'#E8F0FF', marginBottom:4 }}>Create Your Account</h1>
-          <p style={{ color:'#3D5A80', fontSize:13 }}>
+          <h1 style={{ fontFamily:'"Sora",sans-serif', fontSize:20, fontWeight:700, color:'var(--text-primary)', marginBottom:4 }}>Create Your Account</h1>
+          <p style={{ color:'var(--text-muted)', fontSize:13 }}>
             Already registered?{' '}
-            <Link to="/login" style={{ color:'#00D4FF', textDecoration:'none', fontWeight:500 }}>Sign in</Link>
+            <Link to="/login" style={{ color:'var(--cyan)', textDecoration:'none', fontWeight:500 }}>Sign in</Link>
           </p>
         </motion.div>
 
@@ -170,47 +202,31 @@ export default function Register() {
               <motion.div initial={{ opacity:0, y:-8 }} animate={{ opacity:1, y:0 }} exit={{ opacity:0 }}
                 style={{ padding:'10px 14px', background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.20)', borderRadius:8, marginBottom:18 }}
               >
-                <p style={{ fontSize:13, color:'#EF4444' }}>⚠ {apiError}</p>
+                <p style={{ fontSize:13, color:'var(--danger)' }}>⚠ {apiError}</p>
               </motion.div>
             )}
           </AnimatePresence>
-
-          <button
-            type="button"
-            onClick={handleGoogleLogin}
-            disabled={loading}
-            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '12px', background: '#fff', color: '#111827', borderRadius: 10, fontWeight: 600, fontSize: 14, marginBottom: 20, cursor: 'pointer', border: 'none' }}
-          >
-            <img src="https://www.svgrepo.com/show/475656/google-color.svg" alt="Google" style={{ width: 18, height: 18 }} />
-            Continue with Google
-          </button>
-          
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
-            <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.06)' }} />
-            <span style={{ fontSize: 12, color: '#3D5A80' }}>OR REGISTER WITH EMAIL</span>
-            <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.06)' }} />
-          </div>
 
           <form onSubmit={handleSubmit(onSubmit)} style={{ display:'flex', flexDirection:'column', gap:16 }} noValidate>
 
             {/* Role picker */}
             <div>
               <label style={labelStyle}>REGISTER AS</label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
-                {([['candidate','👤','Job Seeker'],['hr_manager','💼','HR Manager'],['admin','🛡️','System Admin']] as const).map(([r, icon, label]) => (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+                {([['candidate','👤','Job Seeker'],['hr_manager','💼','HR Manager']] as const).map(([r, icon, label]) => (
                   <label key={r} style={{
                     display:'flex', alignItems:'center', gap:12, padding:'12px 16px', borderRadius:10, cursor:'pointer',
-                    border:`1px solid ${role===r ? 'rgba(0,212,255,0.40)' : 'rgba(255,255,255,0.06)'}`,
-                    background: role===r ? 'rgba(0,212,255,0.06)' : 'rgba(255,255,255,0.02)',
+                    border:`1px solid ${role===r ? 'rgba(0,212,255,0.40)' : 'rgba(var(--neutral-rgb),0.06)'}`,
+                    background: role===r ? 'rgba(0,212,255,0.06)' : 'rgba(var(--neutral-rgb),0.02)',
                     transition:'all 200ms',
                   }}>
                     <input {...register('role')} type="radio" value={r} style={{ display:'none' }}/>
                     <span style={{ fontSize:20 }}>{icon}</span>
                     <div>
-                      <p style={{ fontSize:13, fontWeight:600, color: role===r ? '#00D4FF' : '#E8F0FF', marginBottom:1 }}>{label}</p>
-                      <p style={{ fontSize:11, color:'#3D5A80' }}>{r==='candidate'?'Apply to jobs':r==='admin'?'Manage system':'Post jobs'}</p>
+                      <p style={{ fontSize:13, fontWeight:600, color: role===r ? 'var(--cyan)' : 'var(--text-primary)', marginBottom:1 }}>{label}</p>
+                      <p style={{ fontSize:11, color:'var(--text-muted)' }}>{r==='candidate'?'Apply to jobs':'Post jobs'}</p>
                     </div>
-                    {role===r && <CheckCircle size={16} color="#00D4FF" style={{ marginLeft:'auto', flexShrink:0 }}/>}
+                    {role===r && <CheckCircle size={16} color="var(--cyan)" style={{ marginLeft:'auto', flexShrink:0 }}/>}
                   </label>
                 ))}
               </div>
@@ -225,7 +241,7 @@ export default function Register() {
                     <User size={14} style={iconStyle}/>
                     <input id={f} {...register(f)} placeholder={i===0?'First name':'Last name'} className="input-dark" style={{ paddingLeft:36, ...fieldBorder(f) }}/>
                   </div>
-                  {errors[f] && <p style={{ fontSize:11, color:'#EF4444', marginTop:3 }}>⚠ {errors[f]?.message}</p>}
+                  {errors[f] && <p style={{ fontSize:11, color:'var(--danger)', marginTop:3 }}>⚠ {errors[f]?.message}</p>}
                 </div>
               ))}
             </div>
@@ -237,7 +253,7 @@ export default function Register() {
                 <Mail size={14} style={iconStyle}/>
                 <input id="reg-email" {...register('email')} type="email" placeholder="you@example.com" className="input-dark" style={{ paddingLeft:36, ...fieldBorder('email') }}/>
               </div>
-              {errors.email && <p style={{ fontSize:11, color:'#EF4444', marginTop:3 }}>⚠ {errors.email.message}</p>}
+              {errors.email && <p style={{ fontSize:11, color:'var(--danger)', marginTop:3 }}>⚠ {errors.email.message}</p>}
             </div>
 
             {/* Phone */}
@@ -247,7 +263,7 @@ export default function Register() {
                 <Phone size={14} style={iconStyle}/>
                 <input id="phone" {...register('phone')} type="tel" placeholder="+92 300 1234567" className="input-dark" style={{ paddingLeft:36, ...fieldBorder('phone') }}/>
               </div>
-              {errors.phone && <p style={{ fontSize:11, color:'#EF4444', marginTop:3 }}>⚠ {errors.phone.message}</p>}
+              {errors.phone && <p style={{ fontSize:11, color:'var(--danger)', marginTop:3 }}>⚠ {errors.phone.message}</p>}
             </div>
 
             {/* Passwords */}
@@ -258,17 +274,17 @@ export default function Register() {
                 <div style={{ position:'relative' }}>
                   <Lock size={14} style={iconStyle}/>
                   <input id="reg-password" {...register('password')} type={showPass?'text':'password'} placeholder="Min 8 chars" className="input-dark" style={{ paddingLeft:36, paddingRight:38, ...fieldBorder('password') }}/>
-                  <button type="button" onClick={()=>setShowPass(!showPass)} style={{ position:'absolute', right:10, top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'#3D5A80', cursor:'pointer', padding:0, display:'flex' }}>
+                  <button type="button" onClick={()=>setShowPass(!showPass)} style={{ position:'absolute', right:10, top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'var(--text-muted)', cursor:'pointer', padding:0, display:'flex' }}>
                     {showPass ? <EyeOff size={14}/> : <Eye size={14}/>}
                   </button>
                 </div>
-                {errors.password && <p style={{ fontSize:11, color:'#EF4444', marginTop:3 }}>⚠ {errors.password.message}</p>}
+                {errors.password && <p style={{ fontSize:11, color:'var(--danger)', marginTop:3 }}>⚠ {errors.password.message}</p>}
                 {/* Strength bar */}
                 {password.length > 0 && (
                   <div style={{ marginTop:6 }}>
                     <div style={{ display:'flex', gap:3 }}>
                       {[1,2,3,4,5].map(i => (
-                        <div key={i} style={{ flex:1, height:3, borderRadius:2, transition:'background 300ms', background: i<=strength ? strengthColor[strength] : 'rgba(255,255,255,0.06)' }}/>
+                        <div key={i} style={{ flex:1, height:3, borderRadius:2, transition:'background 300ms', background: i<=strength ? strengthColor[strength] : 'rgba(var(--neutral-rgb),0.06)' }}/>
                       ))}
                     </div>
                     <p style={{ fontSize:10, color:strengthColor[strength], marginTop:3 }}>{strengthLabel[strength]}</p>
@@ -281,56 +297,14 @@ export default function Register() {
                 <div style={{ position:'relative' }}>
                   <Lock size={14} style={iconStyle}/>
                   <input id="confirmPassword" {...register('confirmPassword')} type={showConfirm?'text':'password'} placeholder="Repeat password" className="input-dark" style={{ paddingLeft:36, paddingRight:38, ...fieldBorder('confirmPassword') }}/>
-                  <button type="button" onClick={()=>setShowConfirm(!showConfirm)} style={{ position:'absolute', right:10, top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'#3D5A80', cursor:'pointer', padding:0, display:'flex' }}>
+                  <button type="button" onClick={()=>setShowConfirm(!showConfirm)} style={{ position:'absolute', right:10, top:'50%', transform:'translateY(-50%)', background:'none', border:'none', color:'var(--text-muted)', cursor:'pointer', padding:0, display:'flex' }}>
                     {showConfirm ? <EyeOff size={14}/> : <Eye size={14}/>}
                   </button>
                 </div>
-                {errors.confirmPassword && <p style={{ fontSize:11, color:'#EF4444', marginTop:3 }}>⚠ {errors.confirmPassword.message}</p>}
+                {errors.confirmPassword && <p style={{ fontSize:11, color:'var(--danger)', marginTop:3 }}>⚠ {errors.confirmPassword.message}</p>}
               </div>
             </div>
 
-            {/* CV Upload (candidate only) */}
-            <AnimatePresence>
-              {role==='candidate' && (
-                <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:'auto' }} exit={{ opacity:0, height:0 }}>
-                  <label style={labelStyle}>CV / RESUME <span style={{ color:'#3D5A80', fontWeight:400 }}>(optional)</span></label>
-                  {cvFile ? (
-                    <div style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 14px', background:'rgba(16,185,129,0.08)', border:'1px solid rgba(16,185,129,0.25)', borderRadius:10 }}>
-                      <CheckCircle size={16} color="#10B981" style={{ flexShrink:0 }}/>
-                      <div style={{ flex:1, minWidth:0 }}>
-                        <p style={{ fontSize:13, color:'#E8F0FF', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{cvFile.name}</p>
-                        <p style={{ fontSize:11, color:'#3D5A80' }}>{(cvFile.size/1024).toFixed(0)} KB</p>
-                      </div>
-                      <button type="button" onClick={()=>setCvFile(null)} style={{ background:'none', border:'none', color:'#3D5A80', cursor:'pointer', padding:0, display:'flex' }}>
-                        <X size={16}/>
-                      </button>
-                    </div>
-                  ) : (
-                    <label
-                      htmlFor="cv-upload"
-                      onDragOver={e=>{e.preventDefault();setCvDragOver(true);}}
-                      onDragLeave={()=>setCvDragOver(false)}
-                      onDrop={handleDrop}
-                      style={{
-                        display:'flex', flexDirection:'column', alignItems:'center', gap:8, padding:'20px 16px',
-                        background: cvDragOver ? 'rgba(0,212,255,0.06)' : '#070F1E',
-                        border:`1px dashed ${cvDragOver ? 'rgba(0,212,255,0.50)' : 'rgba(0,212,255,0.20)'}`,
-                        borderRadius:10, cursor:'pointer', transition:'all 200ms', textAlign:'center',
-                      }}
-                    >
-                      <Upload size={20} color={cvDragOver ? '#00D4FF' : '#3D5A80'}/>
-                      <div>
-                        <p style={{ fontSize:13, color: cvDragOver ? '#00D4FF' : '#8BA3C7' }}>
-                          {cvDragOver ? 'Drop to upload' : 'Drag & drop or click to upload'}
-                        </p>
-                        <p style={{ fontSize:11, color:'#3D5A80' }}>PDF, DOC, DOCX — max 5MB</p>
-                      </div>
-                      <input id="cv-upload" type="file" accept=".pdf,.doc,.docx" style={{ display:'none' }} onChange={handleFileInput}/>
-                    </label>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
 
             {/* Terms */}
             <label style={{ display:'flex', alignItems:'flex-start', gap:10, cursor:'pointer' }}>
@@ -338,21 +312,21 @@ export default function Register() {
                 onClick={() => setValue('agreeTerms', !agree as unknown as true)}
                 style={{
                   width:18, height:18, borderRadius:4, flexShrink:0, marginTop:1,
-                  border:`1px solid ${agree ? 'rgba(0,212,255,0.50)' : errors.agreeTerms ? 'rgba(239,68,68,0.50)' : 'rgba(255,255,255,0.12)'}`,
+                  border:`1px solid ${agree ? 'rgba(0,212,255,0.50)' : errors.agreeTerms ? 'rgba(239,68,68,0.50)' : 'rgba(var(--neutral-rgb),0.12)'}`,
                   background: agree ? 'rgba(0,212,255,0.15)' : 'transparent',
                   display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', transition:'all 200ms',
                 }}
               >
-                {agree && <span style={{ fontSize:11, color:'#00D4FF', lineHeight:1 }}>✓</span>}
+                {agree && <span style={{ fontSize:11, color:'var(--cyan)', lineHeight:1 }}>✓</span>}
               </div>
-              <span style={{ fontSize:13, color:'#8BA3C7', lineHeight:1.6 }}>
+              <span style={{ fontSize:13, color:'var(--text-secondary)', lineHeight:1.6 }}>
                 I agree to the{' '}
-                <a href="#" style={{ color:'#00D4FF', textDecoration:'none' }}>Terms of Service</a>
+                <a href="#" style={{ color:'var(--cyan)', textDecoration:'none' }}>Terms of Service</a>
                 {' '}and{' '}
-                <a href="#" style={{ color:'#00D4FF', textDecoration:'none' }}>Privacy Policy</a>
+                <a href="#" style={{ color:'var(--cyan)', textDecoration:'none' }}>Privacy Policy</a>
               </span>
             </label>
-            {errors.agreeTerms && <p style={{ fontSize:11, color:'#EF4444', marginTop:-10 }}>⚠ {errors.agreeTerms.message}</p>}
+            {errors.agreeTerms && <p style={{ fontSize:11, color:'var(--danger)', marginTop:-10 }}>⚠ {errors.agreeTerms.message}</p>}
 
             {/* Submit */}
             <button
@@ -363,7 +337,7 @@ export default function Register() {
             >
               {loading ? (
                 <>
-                  <span style={{ width:16, height:16, border:'2px solid rgba(255,255,255,0.3)', borderTopColor:'#fff', borderRadius:'50%', animation:'spin 0.7s linear infinite', display:'inline-block' }}/>
+                  <span style={{ width:16, height:16, border:'2px solid rgba(var(--neutral-rgb),0.3)', borderTopColor:'#fff', borderRadius:'50%', animation:'spin 0.7s linear infinite', display:'inline-block' }}/>
                   Creating Account...
                 </>
               ) : (
@@ -371,9 +345,10 @@ export default function Register() {
               )}
             </button>
           </form>
+          <GoogleSignInButton onCredential={onGoogle} disabled={loading || !agree} />
         </motion.div>
 
-        <motion.p variants={fadeInUp} style={{ textAlign:'center', fontSize:12, color:'#3D5A80', marginTop:20 }}>
+        <motion.p variants={fadeInUp} style={{ textAlign:'center', fontSize:12, color:'var(--text-muted)', marginTop:20 }}>
           © 2026 RecruitaX — FAST NUCES Chiniot-Faisalabad
         </motion.p>
       </motion.div>

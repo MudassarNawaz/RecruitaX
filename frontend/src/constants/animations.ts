@@ -19,7 +19,7 @@ export const staggerContainer: Variants = {
 };
 
 export const cardHover: Variants = {
-  rest:  { y: 0,  borderColor: 'rgba(255,255,255,0.06)' },
+  rest:  { y: 0,  borderColor: 'rgba(var(--neutral-rgb),0.06)' },
   hover: { y: -2, borderColor: 'rgba(0,212,255,0.20)', transition: { duration: 0.2 } },
 };
 

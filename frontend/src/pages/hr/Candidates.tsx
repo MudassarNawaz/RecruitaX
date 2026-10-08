@@ -1,44 +1,39 @@
 // src/pages/hr/Candidates.tsx
+//
+// The MOCK list this fell back to named two real people with scores of 92 and 88.
+// On a failed request HR would have been reading, and possibly acting on, invented
+// candidates — so a failure now says so.
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Search, Eye } from 'lucide-react';
+import { Search, Eye, AlertTriangle, Users } from 'lucide-react';
 import { staggerContainer, fadeInUp } from '../../constants/animations';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Badge } from '../../components/ui/Badge';
+import { applicationStatusLabel, applicationStatusTone } from '../../utils/applicationStatus';
 import { ScoreRing } from '../../components/ui/ScoreRing';
 import { hrApi } from '../../api/hr.api';
-import type { CandidateListItem, PaginatedCandidates } from '../../api/hr.api';
+import type { ShortlistedItem } from '../../api/hr.api';
 import { formatDate } from '../../utils/formatters';
-
-const MOCK: CandidateListItem[] = [
-  { candidate_id: 'c1', name: 'Asad Asghar', email: 'ali@email.com', job_title: 'Senior React Developer', final_score: 92, interview_status: 'completed', application_status: 'applied', applied_at: new Date(Date.now() - 7 * 86400000).toISOString() },
-  { candidate_id: 'c2', name: 'Mudassar Nawaz', email: 'sara@email.com', job_title: 'Full Stack Engineer', final_score: 88, interview_status: 'completed', application_status: 'applied', applied_at: new Date(Date.now() - 5 * 86400000).toISOString() },
-].map(candidate => ({ ...candidate, is_shortlisted: false }));
 
 export default function Candidates() {
   const navigate = useNavigate();
-  const [candidates, setCandidates] = useState<CandidateListItem[]>([]);
+  const [candidates, setCandidates] = useState<ShortlistedItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    fetchCandidates();
+    // This is the CV review queue: applications appear before an interview or AI score exists.
+    hrApi.getApplications({ size: 100 })
+      .then(({ data }) => { setCandidates(data.items); setError(null); })
+      .catch((err: { response?: { data?: { detail?: string } } }) => {
+        setError(err.response?.data?.detail || 'Could not load candidates.');
+        setCandidates([]);
+      })
+      .finally(() => setLoading(false));
   }, []);
-
-  const fetchCandidates = async () => {
-    setLoading(true);
-    try {
-      const response = await hrApi.getShortlisted();
-      const payload = response.data as PaginatedCandidates | CandidateListItem[];
-      setCandidates(Array.isArray(payload) ? payload : payload.items);
-    } catch {
-      setCandidates(MOCK);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const filteredCandidates = candidates.filter(
     (c) =>
@@ -51,16 +46,16 @@ export default function Candidates() {
     <motion.div variants={staggerContainer} initial="hidden" animate="show">
       <motion.div variants={fadeInUp} style={{ marginBottom: 28 }}>
         <div>
-          <h2 style={{ fontFamily: '"Sora",sans-serif', fontSize: 26, fontWeight: 700, color: '#E8F0FF', marginBottom: 4 }}>
+          <h2 style={{ fontFamily: '"Sora",sans-serif', fontSize: 26, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
             All Candidates
           </h2>
-          <p style={{ color: '#8BA3C7', fontSize: 14 }}>Review and manage all candidates from your job postings</p>
+          <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>Review and manage all candidates from your job postings</p>
         </div>
       </motion.div>
 
       <motion.div variants={fadeInUp} className="card" style={{ marginBottom: 24, padding: '16px 20px' }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-          <Search size={16} color="#3D5A80" />
+          <Search size={16} color="var(--text-muted)" />
           <input
             type="text"
             placeholder="Search by name, email, or position..."
@@ -70,7 +65,7 @@ export default function Candidates() {
               flex: 1,
               background: 'none',
               border: 'none',
-              color: '#E8F0FF',
+              color: 'var(--text-primary)',
               fontSize: 14,
               outline: 'none',
             }}
@@ -85,24 +80,28 @@ export default function Candidates() {
               <LoadingSkeleton key={i} variant="card" height={100} />
             ))}
           </div>
+        ) : error ? (
+          <EmptyState icon={AlertTriangle} title="Candidates unavailable" description={error} />
+        ) : candidates.length === 0 ? (
+          <EmptyState icon={Users} title="No applications yet" description="Candidates will appear here after they apply with a CV." />
         ) : filteredCandidates.length === 0 ? (
           <EmptyState
             icon={Search}
             title="No candidates found"
-            description={searchTerm ? 'Try adjusting your search filters' : 'No candidates available yet'}
+            description="Try adjusting your search filters"
           />
         ) : (
           <motion.div variants={staggerContainer} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {filteredCandidates.map((c) => (
               <motion.div
-                key={c.candidate_id}
+                key={`${c.candidate_id}:${c.job_id}`}
                 variants={fadeInUp}
                 className="card"
                 style={{
                   display: 'flex',
                   alignItems: 'flex-start',
                   gap: 20,
-                  borderLeft: c.final_score && c.final_score >= 80 ? '3px solid #10B981' : '3px solid rgba(255,255,255,0.06)',
+                  borderLeft: c.final_score && c.final_score >= 80 ? '3px solid var(--success)' : '3px solid rgba(var(--neutral-rgb),0.06)',
                 }}
               >
                 {c.final_score ? (
@@ -113,7 +112,7 @@ export default function Candidates() {
                       width: 70,
                       height: 70,
                       borderRadius: '50%',
-                      background: 'rgba(255,255,255,0.04)',
+                      background: 'rgba(var(--neutral-rgb),0.04)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -121,7 +120,7 @@ export default function Candidates() {
                       fontFamily: '"Sora",sans-serif',
                       fontSize: 24,
                       fontWeight: 700,
-                      color: '#3D5A80',
+                      color: 'var(--text-muted)',
                     }}
                   >
                     {c.name
@@ -134,10 +133,10 @@ export default function Candidates() {
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                     <div>
-                      <p style={{ fontFamily: '"Sora",sans-serif', fontSize: 16, fontWeight: 600, color: '#E8F0FF', marginBottom: 2 }}>
+                      <p style={{ fontFamily: '"Sora",sans-serif', fontSize: 16, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 2 }}>
                         {c.name}
                       </p>
-                      <p style={{ fontSize: 12, color: '#8BA3C7', marginBottom: 4 }}>
+                      <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>
                         {c.email}
                       </p>
                     </div>
@@ -145,17 +144,17 @@ export default function Candidates() {
 
                   <div style={{ display: 'flex', gap: 16, marginBottom: 8 }}>
                     <div>
-                      <p style={{ fontSize: 11, color: '#3D5A80', marginBottom: 2 }}>POSITION</p>
-                      <p style={{ fontSize: 13, color: '#E8F0FF' }}>{c.job_title}</p>
+                      <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 2 }}>POSITION</p>
+                      <p style={{ fontSize: 13, color: 'var(--text-primary)' }}>{c.job_title}</p>
                     </div>
                     <div>
-                      <p style={{ fontSize: 11, color: '#3D5A80', marginBottom: 2 }}>APPLIED</p>
-                      <p style={{ fontSize: 13, color: '#8BA3C7' }}>{formatDate(c.applied_at)}</p>
+                      <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 2 }}>APPLIED</p>
+                      <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{c.applied_at ? formatDate(c.applied_at) : '—'}</p>
                     </div>
                     <div>
-                      <p style={{ fontSize: 11, color: '#3D5A80', marginBottom: 2 }}>STATUS</p>
-                      <Badge variant={c.interview_status === 'completed' ? 'success' : 'muted'}>
-                        {c.interview_status === 'completed' ? 'Interviewed' : 'Applied'}
+                      <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 2 }}>STATUS</p>
+                      <Badge variant={applicationStatusTone(c.application_status)}>
+                        {applicationStatusLabel(c.application_status)}
                       </Badge>
                     </div>
                   </div>
@@ -169,7 +168,7 @@ export default function Candidates() {
                       background: 'rgba(37,99,235,0.15)',
                       border: '1px solid rgba(37,99,235,0.30)',
                       borderRadius: 6,
-                      color: '#60A5FA',
+                      color: 'var(--nav-active)',
                       fontSize: 12,
                       cursor: 'pointer',
                       display: 'flex',
